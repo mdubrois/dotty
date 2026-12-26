@@ -1,0 +1,43 @@
+{
+    "autorun": false,
+    "terminals": [
+        {
+            "name": "dotty",
+            "icon": "git-branch",
+            "focus": true,
+            "command": ""
+        },
+        {
+            "name": "dotty | web",
+            "icon": "rocket",
+            "focus": true,
+            "commands": [
+                "cd ${workspaceFolder}",
+                "DOTTY_ALLOW_INLINE_GRAPHS=1 uv run --env-file .env uvicorn --factory dotty.adapters.inbound.http:create_app --port 8001"
+            ]
+        },
+        {
+            "name": "dotty | backend start",
+            "icon": "rocket",
+            "focus": true,
+            "commands": [
+                "cd ${workspaceFolder}",
+                "docker compose up -d",
+                "lsof -ti tcp:8000 -sTCP:LISTEN | xargs kill; sleep 1",
+                "(cd backend && uv run --env-file .env python -m app.adapters.outbound.postgres.migrate)",
+                "(cd backend && uv run --env-file .env uvicorn app.main:app --reload)"
+            ]
+        },
+        {
+            "name": "dotty | frontend start",
+            "icon": "rocket",
+            "focus": true,
+            "commands": [
+                "cd ${workspaceFolder}",
+                "(cd frontend && npm install)",
+                "lsof -ti tcp:5173 -sTCP:LISTEN | xargs kill; sleep 1",
+                "(cd frontend && __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS=md-macbookpro-2020.local npm run dev -- --host)"
+            ]
+        }
+    ]
+}

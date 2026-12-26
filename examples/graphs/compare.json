@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "7d11085e-7ca1-498c-bd75-f4610e37966c",
+  "name": "compare",
+  "description": "Explain several topics in parallel, then compare them.",
+  "version": "0.1.0",
+  "context_options": {
+    "model": "anthropic/claude-haiku-5.5"
+  },
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "topics": {
+      "type": "list[str]"
+    }
+  },
+  "outputs": {
+    "comparison": {
+      "type": "str"
+    }
+  },
+  "nodes": [
+    {
+      "name": "each_topic",
+      "type": "builtin:for-each",
+      "type_version": "0.1.0",
+      "description": "One model call per topic, at the same time.",
+      "body": {
+        "inputs": {
+          "item": {
+            "type": "str"
+          }
+        },
+        "outputs": {
+          "text": {
+            "type": "str"
+          }
+        },
+        "nodes": [
+          {
+            "name": "explain",
+            "type": "builtin:inference",
+            "type_version": "0.2.0",
+            "inputs": {
+              "model": "${CONTEXT_OPTIONS.model}",
+              "system": "Explain the topic in one short sentence.",
+              "web_search": false
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "graph.inputs.item",
+            "target": "explain.inputs.prompt"
+          },
+          {
+            "source": "explain.outputs.text",
+            "target": "graph.outputs.text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "notes",
+      "type": "builtin:python-code",
+      "type_version": "0.1.0",
+      "ports": {
+        "inputs": {
+          "texts": {
+            "type": "list[str]"
+          }
+        },
+        "outputs": {
+          "text": {
+            "type": "str"
+          }
+        }
+      },
+      "inputs": {
+        "code": "outputs['text'] = '\\n\\n'.join(inputs['texts'])\n"
+      }
+    },
+    {
+      "name": "compare",
+      "type": "builtin:inference",
+      "type_version": "0.2.0",
+      "inputs": {
+        "model": "${CONTEXT_OPTIONS.model}",
+        "system": "Compare what these notes describe, in two sentences.",
+        "web_search": false
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "graph.inputs.topics",
+      "target": "each_topic.inputs.items"
+    },
+    {
+      "source": "each_topic.outputs.text",
+      "target": "notes.inputs.texts"
+    },
+    {
+      "source": "notes.outputs.text",
+      "target": "compare.inputs.prompt"
+    },
+    {
+      "source": "compare.outputs.text",
+      "target": "graph.outputs.comparison"
+    }
+  ]
+}

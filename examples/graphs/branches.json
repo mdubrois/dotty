@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "36eda339-9ca4-4877-bacc-2528fea471ab",
+  "name": "branches",
+  "description": "Shout questions and whisper everything else.",
+  "version": "0.1.0",
+  "context_options": {},
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "text": {
+      "type": "str"
+    }
+  },
+  "outputs": {
+    "text": {
+      "type": "str"
+    }
+  },
+  "nodes": [
+    {
+      "name": "is_question",
+      "type": "builtin:condition",
+      "type_version": "0.1.0",
+      "description": "Send the text to one branch only.",
+      "inputs": {
+        "operator": "contains",
+        "operand": "?"
+      }
+    },
+    {
+      "name": "shout",
+      "type": "builtin:python-code",
+      "type_version": "0.1.0",
+      "ports": {
+        "inputs": {
+          "text": {
+            "type": "str"
+          }
+        },
+        "outputs": {
+          "text": {
+            "type": "str"
+          }
+        }
+      },
+      "inputs": {
+        "code": "outputs['text'] = inputs['text'].upper()\n"
+      }
+    },
+    {
+      "name": "whisper",
+      "type": "builtin:python-code",
+      "type_version": "0.1.0",
+      "ports": {
+        "inputs": {
+          "text": {
+            "type": "str"
+          }
+        },
+        "outputs": {
+          "text": {
+            "type": "str"
+          }
+        }
+      },
+      "inputs": {
+        "code": "outputs['text'] = inputs['text'].lower()\n"
+      }
+    },
+    {
+      "name": "rejoin",
+      "type": "builtin:merge-texts",
+      "type_version": "0.1.0",
+      "description": "Ignore the branch that was skipped."
+    }
+  ],
+  "edges": [
+    {
+      "source": "graph.inputs.text",
+      "target": "is_question.inputs.value"
+    },
+    {
+      "source": "is_question.outputs.when_true",
+      "target": "shout.inputs.text"
+    },
+    {
+      "source": "is_question.outputs.when_false",
+      "target": "whisper.inputs.text"
+    },
+    {
+      "source": "shout.outputs.text",
+      "target": "rejoin.inputs.texts"
+    },
+    {
+      "source": "whisper.outputs.text",
+      "target": "rejoin.inputs.texts"
+    },
+    {
+      "source": "rejoin.outputs.text",
+      "target": "graph.outputs.text"
+    }
+  ]
+}

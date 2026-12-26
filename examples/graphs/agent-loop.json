@@ -1,0 +1,110 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "22952fbf-2f29-4ed1-a287-028b58e0b08f",
+  "name": "agent-loop",
+  "description": "Example of Agent Loop",
+  "version": "0.1.0",
+  "context_options": {},
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "user_prompt": {
+      "type": "str"
+    }
+  },
+  "outputs": {
+    "answer": {
+      "type": "str"
+    },
+    "tokens": {
+      "type": "int"
+    },
+    "window": {
+      "type": "int"
+    }
+  },
+  "nodes": [
+    {
+      "name": "system_prompt",
+      "type": "builtin:text-node",
+      "type_version": "0.1.0",
+      "inputs": {
+        "text": "You're"
+      }
+    },
+    {
+      "name": "agent_loop",
+      "type": "builtin:agent-loop",
+      "type_version": "0.2.0",
+      "inputs": {
+        "zdr": true,
+        "data_collection": "deny"
+      }
+    },
+    {
+      "name": "model_llm",
+      "type": "builtin:text-node",
+      "type_version": "0.1.0",
+      "inputs": {
+        "text": "anthropic/claude-haiku-5.5"
+      }
+    },
+    {
+      "name": "provider_llm",
+      "type": "builtin:text-node",
+      "type_version": "0.1.0",
+      "inputs": {
+        "text": "openrouter"
+      }
+    },
+    {
+      "name": "context_usage",
+      "type": "builtin:context-usage",
+      "type_version": "0.1.0"
+    }
+  ],
+  "edges": [
+    {
+      "source": "system_prompt.outputs.text",
+      "target": "agent_loop.inputs.system"
+    },
+    {
+      "source": "graph.inputs.user_prompt",
+      "target": "agent_loop.inputs.prompt"
+    },
+    {
+      "source": "agent_loop.outputs.text",
+      "target": "graph.outputs.answer"
+    },
+    {
+      "source": "model_llm.outputs.text",
+      "target": "agent_loop.inputs.model"
+    },
+    {
+      "source": "provider_llm.outputs.text",
+      "target": "agent_loop.inputs.provider"
+    },
+    {
+      "source": "agent_loop.outputs.messages",
+      "target": "context_usage.inputs.messages"
+    },
+    {
+      "source": "model_llm.outputs.text",
+      "target": "context_usage.inputs.model"
+    },
+    {
+      "source": "provider_llm.outputs.text",
+      "target": "context_usage.inputs.provider"
+    },
+    {
+      "source": "context_usage.outputs.tokens",
+      "target": "graph.outputs.tokens"
+    },
+    {
+      "source": "context_usage.outputs.window",
+      "target": "graph.outputs.window"
+    }
+  ]
+}

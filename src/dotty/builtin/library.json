@@ -1,0 +1,29 @@
+{
+  "namespace": "builtin",
+  "description": "The nodes that come with Dotty.",
+  "version": "0.1.0",
+  "python_modules": [
+    "nodes/text_node.py",
+    "nodes/merge_texts.py",
+    "nodes/merge_list.py",
+    "nodes/list_element.py",
+    "nodes/read_file.py",
+    "nodes/save_file.py",
+    "nodes/http_get.py",
+    "nodes/http_post.py",
+    "nodes/python_code.py",
+    "nodes/graph.py",
+    "nodes/graph_file.py",
+    "nodes/for_each.py",
+    "nodes/condition.py",
+    "nodes/inference.py",
+    "nodes/embed_text.py",
+    "nodes/mcp_list_tools.py",
+    "nodes/tool_execution.py",
+    "nodes/agent_loop.py",
+    "nodes/post_inference.py",
+    "nodes/context_usage.py",
+    "nodes/compact_context.py"
+  ],
+  "nodes": []
+}

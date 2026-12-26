@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "2831416b-0557-4b1e-9087-7d7b84f15036",
+  "name": "hello",
+  "description": "Join a greeting and a name.",
+  "version": "0.1.0",
+  "context_options": {},
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "name": {
+      "type": "str",
+      "description": "Who to greet."
+    }
+  },
+  "outputs": {
+    "text": {
+      "type": "str"
+    }
+  },
+  "nodes": [
+    {
+      "name": "greeting",
+      "type": "builtin:text-node",
+      "type_version": "0.1.0",
+      "inputs": {
+        "text": "Hello"
+      }
+    },
+    {
+      "name": "merge",
+      "type": "builtin:merge-texts",
+      "type_version": "0.1.0",
+      "description": "Join the texts, in the order of the edges.",
+      "inputs": {
+        "separator": " "
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "greeting.outputs.text",
+      "target": "merge.inputs.texts"
+    },
+    {
+      "source": "graph.inputs.name",
+      "target": "merge.inputs.texts"
+    },
+    {
+      "source": "merge.outputs.text",
+      "target": "graph.outputs.text"
+    }
+  ]
+}

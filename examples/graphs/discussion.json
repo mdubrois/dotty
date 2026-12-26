@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "c27b7ae0-523d-484d-a41a-80142c599882",
+  "name": "discussion",
+  "description": "Ask a question, then a second one that needs the first answer.",
+  "version": "0.1.0",
+  "context_options": {
+    "model": "anthropic/claude-haiku-5.5"
+  },
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "question": {
+      "type": "str"
+    },
+    "follow_up": {
+      "type": "str"
+    }
+  },
+  "outputs": {
+    "answer": {
+      "type": "str"
+    }
+  },
+  "nodes": [
+    {
+      "name": "turn_1",
+      "type": "builtin:agent-loop",
+      "type_version": "0.2.0",
+      "inputs": {
+        "model": "${CONTEXT_OPTIONS.model}",
+        "web_search": false
+      }
+    },
+    {
+      "name": "turn_2",
+      "type": "builtin:agent-loop",
+      "type_version": "0.2.0",
+      "inputs": {
+        "model": "${CONTEXT_OPTIONS.model}",
+        "web_search": false
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "graph.inputs.question",
+      "target": "turn_1.inputs.prompt"
+    },
+    {
+      "source": "turn_1.outputs.messages",
+      "target": "turn_2.inputs.messages"
+    },
+    {
+      "source": "graph.inputs.follow_up",
+      "target": "turn_2.inputs.prompt"
+    },
+    {
+      "source": "turn_2.outputs.text",
+      "target": "graph.outputs.answer"
+    }
+  ]
+}

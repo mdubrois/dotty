@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "758c5cf8-b771-4f4a-b40b-07b44e675775",
+  "name": "nested",
+  "description": "Use a graph as a node, written here or in another file.",
+  "version": "0.1.0",
+  "context_options": {},
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "name": {
+      "type": "str"
+    }
+  },
+  "outputs": {
+    "text": {
+      "type": "str"
+    }
+  },
+  "nodes": [
+    {
+      "name": "tidy",
+      "type": "builtin:graph",
+      "type_version": "0.1.0",
+      "description": "Remove extra spaces, then capitalize.",
+      "body": {
+        "inputs": {
+          "text": {
+            "type": "str"
+          }
+        },
+        "outputs": {
+          "text": {
+            "type": "str"
+          }
+        },
+        "nodes": [
+          {
+            "name": "strip",
+            "type": "builtin:python-code",
+            "type_version": "0.1.0",
+            "ports": {
+              "inputs": {
+                "text": {
+                  "type": "str"
+                }
+              },
+              "outputs": {
+                "text": {
+                  "type": "str"
+                }
+              }
+            },
+            "inputs": {
+              "code": "outputs['text'] = ' '.join(inputs['text'].split())\n"
+            }
+          },
+          {
+            "name": "capitalize",
+            "type": "builtin:python-code",
+            "type_version": "0.1.0",
+            "ports": {
+              "inputs": {
+                "text": {
+                  "type": "str"
+                }
+              },
+              "outputs": {
+                "text": {
+                  "type": "str"
+                }
+              }
+            },
+            "inputs": {
+              "code": "outputs['text'] = inputs['text'].title()\n"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "graph.inputs.text",
+            "target": "strip.inputs.text"
+          },
+          {
+            "source": "strip.outputs.text",
+            "target": "capitalize.inputs.text"
+          },
+          {
+            "source": "capitalize.outputs.text",
+            "target": "graph.outputs.text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "hello",
+      "type": "builtin:graph-file",
+      "type_version": "0.1.0",
+      "description": "Cook hello.json as one node.",
+      "inputs": {
+        "file": "hello.json"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "graph.inputs.name",
+      "target": "tidy.inputs.text"
+    },
+    {
+      "source": "tidy.outputs.text",
+      "target": "hello.inputs.name"
+    },
+    {
+      "source": "hello.outputs.text",
+      "target": "graph.outputs.text"
+    }
+  ]
+}

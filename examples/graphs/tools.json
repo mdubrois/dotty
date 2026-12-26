@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "4aa77d46-714f-4981-895f-1f1b6ff2dbd1",
+  "name": "tools",
+  "description": "Let a model call the tools of an MCP server.",
+  "version": "0.1.0",
+  "context_options": {
+    "model": "anthropic/claude-haiku-5.5"
+  },
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "question": {
+      "type": "str"
+    }
+  },
+  "outputs": {
+    "answer": {
+      "type": "str"
+    },
+    "steps": {
+      "type": "int"
+    }
+  },
+  "nodes": [
+    {
+      "name": "weather_tools",
+      "type": "builtin:mcp-list-tools",
+      "type_version": "0.1.0",
+      "description": "Start the server and list its tools.",
+      "inputs": {
+        "server": {
+          "transport": "stdio",
+          "command": "python",
+          "args": [
+            "examples/tools/weather_server.py"
+          ]
+        },
+        "side_effects": {
+          "list_cities": "read_only",
+          "get_weather": "read_only"
+        }
+      }
+    },
+    {
+      "name": "agent",
+      "type": "builtin:agent-loop",
+      "type_version": "0.2.0",
+      "description": "Call the model and its tools until it answers.",
+      "inputs": {
+        "model": "${CONTEXT_OPTIONS.model}",
+        "system": "Answer with the tools. Do not guess the weather.",
+        "web_search": false,
+        "max_steps": 10
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "weather_tools.outputs.tools",
+      "target": "agent.inputs.tools"
+    },
+    {
+      "source": "graph.inputs.question",
+      "target": "agent.inputs.prompt"
+    },
+    {
+      "source": "agent.outputs.text",
+      "target": "graph.outputs.answer"
+    },
+    {
+      "source": "agent.outputs.steps",
+      "target": "graph.outputs.steps"
+    }
+  ]
+}

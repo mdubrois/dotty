@@ -1,0 +1,118 @@
+{
+  "schema_version": "1.2.0",
+  "uid": "dbc5dedc-04c8-4d17-afa9-046ced92162d",
+  "name": "for-each",
+  "description": "Measure every word of a list, in parallel.",
+  "version": "0.1.0",
+  "context_options": {},
+  "execution": {
+    "env": {},
+    "interpreters": {}
+  },
+  "inputs": {
+    "words": {
+      "type": "list[str]"
+    }
+  },
+  "outputs": {
+    "report": {
+      "type": "str"
+    }
+  },
+  "nodes": [
+    {
+      "name": "each_word",
+      "type": "builtin:for-each",
+      "type_version": "0.1.0",
+      "description": "Cook its body once per word.",
+      "body": {
+        "inputs": {
+          "item": {
+            "type": "str"
+          },
+          "index": {
+            "type": "int"
+          }
+        },
+        "outputs": {
+          "line": {
+            "type": "str"
+          }
+        },
+        "nodes": [
+          {
+            "name": "measure",
+            "type": "builtin:python-code",
+            "type_version": "0.1.0",
+            "ports": {
+              "inputs": {
+                "word": {
+                  "type": "str"
+                },
+                "index": {
+                  "type": "int"
+                }
+              },
+              "outputs": {
+                "line": {
+                  "type": "str"
+                }
+              }
+            },
+            "inputs": {
+              "code": "word = inputs['word']\noutputs['line'] = f\"{inputs['index'] + 1}. {word}: {len(word)} letters\"\n"
+            }
+          }
+        ],
+        "edges": [
+          {
+            "source": "graph.inputs.item",
+            "target": "measure.inputs.word"
+          },
+          {
+            "source": "graph.inputs.index",
+            "target": "measure.inputs.index"
+          },
+          {
+            "source": "measure.outputs.line",
+            "target": "graph.outputs.line"
+          }
+        ]
+      }
+    },
+    {
+      "name": "report",
+      "type": "builtin:python-code",
+      "type_version": "0.1.0",
+      "ports": {
+        "inputs": {
+          "lines": {
+            "type": "list[str]"
+          }
+        },
+        "outputs": {
+          "text": {
+            "type": "str"
+          }
+        }
+      },
+      "inputs": {
+        "code": "outputs['text'] = '\\n'.join(inputs['lines'])\n"
+      }
+    }
+  ],
+  "edges": [
+    {
+      "source": "graph.inputs.words",
+      "target": "each_word.inputs.items"
+    },
+    {
+      "source": "each_word.outputs.line",
+      "target": "report.inputs.lines"
+    },
+    {
+      "source": "report.outputs.text",
+      "target": "graph.outputs.report"
+    }
+  ]
+}
