@@ -141,11 +141,14 @@ async def test_independent_nodes_overlap(engine, folder):
 async def test_max_parallel(engine, folder):
     graph = make_graph(engine)
     now, most = 0, 0
+    met = asyncio.Barrier(2)
 
     async def count(inputs, context):
         nonlocal now, most
         now += 1
         most = max(most, now)
+        async with asyncio.timeout(5):
+            await met.wait()
         for _ in range(20):
             await asyncio.sleep(0)
         now -= 1
