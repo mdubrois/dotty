@@ -1,0 +1,136 @@
+[project]
+name = "dotty"
+version = "0.1.0"
+description = "Build and cook graphs of AI nodes."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = "==3.14.*"
+dependencies = [
+    "pydantic>=2.7",
+    "networkx>=3.3",
+    "httpx",
+    "fastmcp>=4,<5",
+    "semver>=3",
+    "pyarrow",
+    "jsonschema",
+    "cryptography>=44",
+]
+
+[project.optional-dependencies]
+server = ["fastapi", "uvicorn"]
+
+[project.scripts]
+dotty = "dotty.adapters.inbound.cli:main"
+
+[project.urls]
+Repository = "https://github.com/mdubrois/dotty"
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-asyncio",
+    "respx",
+    "ruff",
+    "black",
+    "import-linter",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dotty"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "--import-mode=importlib"
+pythonpath = ["tests"]
+
+[tool.black]
+line-length = 88
+target-version = ["py314"]
+skip-magic-trailing-comma = true
+
+[tool.ruff]
+line-length = 88
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "W", "I", "N", "B", "UP", "D", "ANN", "ASYNC", "S", "RUF",
+    "C4", "C90", "ISC001", "PLR0915",
+]
+# Node and port types are read from annotations at run time, which does not see
+# through `type` aliases or type parameters.
+ignore = ["UP040", "UP046", "UP047"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["dotty", "helpers"]
+split-on-trailing-comma = false
+
+[tool.ruff.lint.isort.import-heading]
+standard-library = "system imports"
+third-party = "third-party imports"
+first-party = "local imports"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "D", "ANN", "B015"]
+"examples/**" = ["B015"]
+
+[tool.importlinter]
+root_package = "dotty"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Dependencies point inward"
+type = "layers"
+layers = [
+    "dotty.adapters",
+    "dotty.application",
+    "dotty.domain",
+]
+
+[[tool.importlinter.contracts]]
+name = "Built-in nodes import domain only"
+type = "forbidden"
+source_modules = ["dotty.builtin"]
+forbidden_modules = [
+    "dotty.adapters",
+    "dotty.application",
+    "dotty.runner",
+    "dotty.api",
+    "dotty.bootstrap",
+    "httpx",
+    "fastmcp",
+]
+
+[[tool.importlinter.contracts]]
+name = "Domain does no I/O"
+type = "forbidden"
+source_modules = ["dotty.domain"]
+forbidden_modules = [
+    "dotty.builtin",
+    "dotty.runner",
+    "dotty.api",
+    "dotty.bootstrap",
+    "asyncio",
+    "httpx",
+    "fastmcp",
+    "pyarrow",
+    "jsonschema",
+    "fastapi",
+    "os",
+    "pathlib",
+    "time",
+    "logging",
+]

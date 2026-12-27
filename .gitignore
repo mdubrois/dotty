@@ -1,3 +1,6 @@
+# Cook graphs and their data, which may be sensitive
+.dotty/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]

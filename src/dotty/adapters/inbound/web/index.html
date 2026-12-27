@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:" />
+    <title>Dotty</title>
+    <link rel="icon" type="image/svg+xml" href="web/icon.svg" />
+    <link rel="stylesheet" href="web/style.css" />
+    <script type="module" src="web/app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <button id="settings_button" type="button" class="quiet icon_button" aria-controls="side" hidden>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3 H14 V13 H2 Z M6.5 3 V13" /></svg>
+      </button>
+      <h1>Dotty</h1>
+      <div class="graph_title">
+        <strong id="graph_name"></strong>
+        <span id="graph_description"></span>
+        <span id="graph_path" class="path"></span>
+      </div>
+      <div id="run_summary" class="run_summary" role="status"></div>
+      <button id="new_button" type="button" class="icon_button tool" title="New" aria-label="New">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2 H3.5 V14 H12.5 V5.5 Z M9 2 V5.5 H12.5 M8 7.5 V11.5 M6 9.5 H10" /></svg>
+      </button>
+      <button id="open_button" type="button" class="icon_button tool" title="Open" aria-label="Open">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 12.5 V3 H6 L7.5 4.5 H13 V6.5 M2 12.5 L4 6.5 H14.5 L12.5 12.5 Z" /></svg>
+      </button>
+      <button id="cooks_button" type="button" class="icon_button tool" title="Past cooks" aria-label="Past cooks">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 A6 6 0 1 0 8 14 A6 6 0 1 0 8 2 M8 4.5 V8 L10.5 10" /></svg>
+      </button>
+      <button id="save_button" type="button" class="icon_button tool" title="Save" aria-label="Save" hidden>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2.5 H11 L13.5 5 V13.5 H2.5 Z M5 2.5 V6 H10 V2.5 M4.5 13.5 V9 H11.5 V13.5" /></svg>
+      </button>
+      <button id="version_button" type="button" class="icon_button tool" title="Save +1: the next version, next to this file" aria-label="Save +1" hidden>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 13.5 H2.5 V2.5 H11 L13.5 5 V7 M5 2.5 V6 H10 V2.5 M11.5 9 V15 M8.5 12 H14.5" /></svg>
+      </button>
+      <button id="stop_button" type="button" class="icon_button tool" title="Stop" aria-label="Stop" hidden>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 H12 V12 H4 Z" /></svg>
+      </button>
+      <button id="continue_button" type="button" class="primary icon_button tool" title="Continue: cook what is new or changed, and keep the other results" aria-label="Continue" hidden>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3 V13 M6.5 3 L13.5 8 L6.5 13 Z" /></svg>
+      </button>
+      <button id="run_button" type="submit" form="settings" class="primary icon_button tool" title="Run" aria-label="Run" disabled>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3 L12.5 8 L4.5 13 Z" /></svg>
+      </button>
+      <button id="details_button" type="button" class="quiet icon_button" aria-controls="details" hidden>
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3 H14 V13 H2 Z M9.5 3 V13" /></svg>
+      </button>
+      <input id="file_input" type="file" accept=".json,application/json" hidden />
+    </header>
+
+    <div id="notice" class="notice" role="alert" hidden>
+      <pre id="notice_text"></pre>
+      <button id="notice_close" type="button">Dismiss</button>
+    </div>
+
+    <main id="main" class="empty">
+      <div id="side" class="panel side" hidden>
+        <div class="tabs" role="tablist">
+          <button id="settings_tab" type="button" role="tab" aria-controls="settings">Settings</button>
+          <button id="library_tab" type="button" role="tab" aria-controls="library">Nodes</button>
+        </div>
+        <form id="settings" class="settings" role="tabpanel" aria-labelledby="settings_tab">
+          <fieldset id="settings_fields"></fieldset>
+        </form>
+        <div id="library" class="library" role="tabpanel" aria-labelledby="library_tab" hidden>
+          <p class="hint">Drag a node to the graph, then pull a line from an output to an input.</p>
+          <input id="library_search" type="search" placeholder="Search nodes" aria-label="Search nodes" />
+          <div id="library_list"></div>
+        </div>
+      </div>
+
+      <div id="side_resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the left panel" tabindex="0" title="Drag to resize, double-click to reset"></div>
+
+      <section id="canvas" class="canvas" aria-label="Graph">
+        <div id="drop_hint" class="drop_hint">
+          <h2>Drop a graph here</h2>
+          <p>A graph file in JSON, like those in <code>examples/graphs</code>.</p>
+          <div class="choices">
+            <button id="choose_button" type="button" class="primary">Choose a file</button>
+            <button id="scratch_button" type="button">Start from scratch</button>
+          </div>
+        </div>
+        <div class="canvas_top">
+          <nav id="breadcrumb" class="breadcrumb" aria-label="Level" hidden></nav>
+          <div id="cook_path" class="cook_path" aria-label="Cook file" hidden></div>
+        </div>
+        <div id="world" class="world">
+          <div id="groups"></div>
+          <svg id="strands" class="strands" aria-hidden="true"></svg>
+          <div id="cards"></div>
+        </div>
+        <div id="select_box" class="select_box" hidden></div>
+        <details id="problems" class="problems" hidden>
+          <summary id="problems_title"></summary>
+          <ul id="problems_list"></ul>
+        </details>
+        <div id="picture" class="picture" hidden>
+          <button id="picture_button" type="button" class="icon_button tool" title="Save as an image" aria-label="Save as an image">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3 H14 V13 H2 Z M2 11.5 L6 7.5 L9.5 11 L11.5 9 L14 11.5 M10.5 5.5 h.01" /></svg>
+          </button>
+        </div>
+        <div id="zoom" class="zoom" hidden>
+          <button id="zoom_out" type="button" aria-label="Zoom out">−</button>
+          <button id="zoom_fit" type="button" title="Show everything">Fit</button>
+          <button id="zoom_in" type="button" aria-label="Zoom in">+</button>
+        </div>
+      </section>
+
+      <div id="details_resizer" class="resizer" role="separator" aria-orientation="vertical" aria-label="Resize the right panel" tabindex="0" title="Drag to resize, double-click to reset"></div>
+      <aside id="details" class="panel details" aria-label="Node details" hidden></aside>
+    </main>
+    <div id="menu" class="menu" role="menu" hidden></div>
+    <div id="drop_overlay" class="drop_overlay" hidden>Drop to open the graph</div>
+  </body>
+</html>

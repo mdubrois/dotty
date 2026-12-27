@@ -1,0 +1,7 @@
+{
+  "namespace": "text_tools",
+  "description": "Example library: text helpers.",
+  "version": "0.1.0",
+  "python_modules": ["nodes/shout.py"],
+  "nodes": []
+}
