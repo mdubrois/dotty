@@ -5,7 +5,7 @@ description = "Build and cook graphs of AI nodes."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.11"
+requires-python = "==3.14.*"
 dependencies = [
     "pydantic>=2.7",
     "networkx>=3.3",
@@ -52,18 +52,21 @@ pythonpath = ["tests"]
 
 [tool.black]
 line-length = 88
-target-version = ["py311"]
+target-version = ["py314"]
 skip-magic-trailing-comma = true
 
 [tool.ruff]
 line-length = 88
-target-version = "py311"
+target-version = "py314"
 
 [tool.ruff.lint]
 select = [
     "E", "F", "W", "I", "N", "B", "UP", "D", "ANN", "ASYNC", "S", "RUF",
     "C4", "C90", "ISC001", "PLR0915",
 ]
+# Node and port types are read from annotations at run time, which does not see
+# through `type` aliases or type parameters.
+ignore = ["UP040", "UP046", "UP047"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["dotty", "helpers"]

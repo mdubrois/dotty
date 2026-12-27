@@ -22,7 +22,7 @@ _CONTEXT = "dotty/file"
 def _cipher(key: str) -> AesGcmCipher:
     try:
         return AesGcmCipher(base64.b64decode(key.strip(), validate=True))
-    except (binascii.Error, ValueError, EncryptionError):
+    except binascii.Error, ValueError, EncryptionError:
         # The original error could quote the key.
         raise NodeCookError(
             "The key must be 32 bytes in base64. Make one with: openssl rand -base64 32"

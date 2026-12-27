@@ -122,7 +122,7 @@ def _has_text(path: Path, text: str) -> bool:
     """Tell whether a file can be read and holds exactly a text."""
     try:
         return path.read_bytes().decode("utf-8-sig") == text
-    except (OSError, UnicodeDecodeError):
+    except OSError, UnicodeDecodeError:
         return False
 
 

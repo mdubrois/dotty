@@ -53,7 +53,7 @@ node, configures it:
 | --- | --- |
 | `host` | Python code, always with the engine's own interpreter. All built-in leaf nodes use this |
 | `python` | Python code, with `<interpreter> -m dotty.runner` if a different interpreter is set |
-| `code` | The code written in the node: `<python> -P runner/code_node.py`, with the `python` interpreter if set. It only needs Python 3.11, not `dotty` |
+| `code` | The code written in the node: `<python> -P runner/code_node.py`, with the `python` interpreter if set. It only needs Python 3.14, not `dotty` |
 | `ruby` | `<ruby> <entrypoint>` |
 | `go` | `<go> run <entrypoint>` |
 | `rust` | `<cargo> run --quiet --release --manifest-path <entrypoint>` |

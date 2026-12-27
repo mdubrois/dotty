@@ -201,7 +201,7 @@ def _locate(data: dict[str, Any], location: tuple[int | str, ...]) -> str:
     for index, part in enumerate(location):
         try:
             current = current[part]  # type: ignore[index]
-        except (KeyError, IndexError, TypeError):
+        except KeyError, IndexError, TypeError:
             current = None
         if (
             isinstance(part, int)

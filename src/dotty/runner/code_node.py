@@ -1,7 +1,7 @@
 """Cooks the code of one ``python-code`` node, then exits.
 
 The code is imported as a module, in which ``inputs`` and ``outputs`` are already
-defined. This program only uses the standard library, so that any Python 3.11
+defined. This program only uses the standard library, so that any Python 3.14
 interpreter can run it. What the code prints goes to the logs of the node.
 """
 

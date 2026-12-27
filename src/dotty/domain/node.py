@@ -151,7 +151,7 @@ class InputSource:
 class _Done:
     """An awaitable that is already finished."""
 
-    def __await__(self) -> Generator[None, None, None]:
+    def __await__(self) -> Generator[None]:
         """Finish at once."""
         return iter(())  # type: ignore[return-value]
 

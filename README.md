@@ -4,7 +4,7 @@ A Python library for building and cooking graphs. A graph is itself a
 node, so graphs nest to any depth. Nodes have typed inputs and outputs, cook in
 parallel where possible, cache their results and stream their progress.
 
-Python 3.11 or newer, on macOS or Linux.
+Python 3.14, on macOS or Linux.
 
 ![An agent with weather tools, cooked in the web page](docs/images/tools.png)
 

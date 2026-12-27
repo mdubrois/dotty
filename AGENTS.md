@@ -5,7 +5,7 @@ itself a node, so graphs nest to any depth. Nodes have typed inputs and outputs,
 parallel where possible, cache their results and stream their progress.
 
 - Repository: https://github.com/mdubrois/dotty
-- Python 3.11 or newer; package and import name `dotty`
+- Python 3.14 only; package and import name `dotty`
 
 To use Dotty rather than change it, read [docs/agent.md](docs/agent.md): how to write a
 graph in JSON and how to cook it from Python. [docs/human.md](docs/human.md) shows every
@@ -130,10 +130,11 @@ writes the comments, and Black joins lines that fit: do not do either by hand.
   annotations, not docstrings.
 - Every public module has a docstring too.
 - Black formats; Ruff lints and sorts imports. Do not use `ruff format`. Line length
-  is 88 for both, target `py311`.
+  is 88 for both, target `py314`.
 - Ruff rules: `E`, `F`, `W`, `I`, `N`, `B`, `UP`, `D`, `ANN`, `ASYNC`, `S`, `RUF`,
   `C4`, `C90` (complexity of at most 10), `ISC001` and `PLR0915` (at most 50
-  statements), with pydocstyle convention `pep257`. Ignore `S101`, `D` and `ANN` in
+  statements), with pydocstyle convention `pep257`. Ignore `UP040`, `UP046` and
+  `UP047`: annotations are read at run time. Ignore `S101`, `D` and `ANN` in
   tests.
 - Pydantic for all data that crosses a boundary: descriptions, ports, events, cook
   records, HTTP bodies. Prefer `frozen=True`. Services and port handles are plain

@@ -5,8 +5,7 @@
 Build one milestone at a time. Each ends with its tests passing and one commit or pull
 request. Do not leave stubs for later milestones.
 
-1. **Skeleton.** `pyproject.toml`, tool settings, import contracts, CI on Python 3.11
-   and the newest release.
+1. **Skeleton.** `pyproject.toml`, tool settings, import contracts, CI on Python 3.14.
 2. **Domain.** Models, uids, ports, edges, topology, dynamic variables, JSON round trip.
    *Done when:* the file in [graphs.md](graphs.md) round-trips, building the same graph
    in Python produces the same JSON, and cycles, type mismatches and level-skipping

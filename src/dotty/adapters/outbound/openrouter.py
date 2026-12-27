@@ -204,7 +204,7 @@ def _error_text(status: int, body: str) -> str:
     try:
         error = json.loads(body)["error"]
         detail = str(error.get("message", error))
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except ValueError, KeyError, TypeError, AttributeError:
         detail = body[:500]
     advice = {
         401: " Check OPENROUTER_API_KEY.",
@@ -260,7 +260,7 @@ class OpenRouter:
         try:
             when = parsedate_to_datetime(value)
             return max(0.0, (when - self._clock.now()).total_seconds())
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             return None
 
     async def _check(self, response: httpx.Response, attempt: int) -> None:

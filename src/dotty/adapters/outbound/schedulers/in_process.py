@@ -81,7 +81,7 @@ class InProcessScheduler:
                 ", or use the out-of-process scheduler, which can stop "
                 "synchronous code",
             )
-        except (asyncio.CancelledError, NodeTimeoutError):
+        except asyncio.CancelledError, NodeTimeoutError:
             stopped = True
             raise
 

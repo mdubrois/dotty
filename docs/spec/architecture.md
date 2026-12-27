@@ -104,8 +104,7 @@ Outbound ports, each a `typing.Protocol` in `application/ports/`:
   `cryptography` (encrypted cook data; `fastmcp` needs it anyway).
 - Extra `server`: `fastapi`, `uvicorn`.
 - Dev: `pytest`, `pytest-asyncio`, `respx`, `ruff`, `black`, `import-linter`.
-- networkx 3.7 and later need Python 3.12. Do not raise the lower bound beyond what
-  installs on 3.11.
+- Only Python 3.14 is supported; `.python-version` selects it for uv and CI.
 - Do not add a runtime dependency without recording why in this list.
 
 networkx is used for cycle detection, topological order, ancestors and

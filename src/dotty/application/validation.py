@@ -218,7 +218,7 @@ def needed_inputs(body: GraphBody, registry: Registry) -> set[str]:
             node_type = registry.get(node.type, node.type_version)
             if port in needed_ports(node, node_type, registry):
                 needed.add(name)
-        except (NotFoundError, RegistrationError, ValueError):
+        except NotFoundError, RegistrationError, ValueError:
             # validate_graph reports it, with the path of the node.
             continue
     return needed

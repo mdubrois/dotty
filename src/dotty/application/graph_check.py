@@ -106,7 +106,7 @@ def _walk(
             node_type = registry.get(node.type, node.type_version)
             found = node_type.ports_of(node)
             needed = needed_ports(node, node_type, registry)
-        except (NotFoundError, RegistrationError, ValueError):
+        except NotFoundError, RegistrationError, ValueError:
             # validate_graph reports it, with the path of the node.
             continue
         ports[node_path] = NodePorts(

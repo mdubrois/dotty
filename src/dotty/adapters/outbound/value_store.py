@@ -38,7 +38,7 @@ def _table(type_name: str, value: Json) -> tuple[pa.Table, int]:
     if len(kinds) == 1 and (native := _NATIVE.get(kinds.pop())):
         try:
             return pa.table({"value": pa.array(rows, native)}), len(rows)
-        except (pa.ArrowInvalid, OverflowError, UnicodeEncodeError):
+        except pa.ArrowInvalid, OverflowError, UnicodeEncodeError:
             pass  # Too large an integer, or a lone surrogate: use JSON.
     texts = [json.dumps(row) for row in rows]
     return pa.table({"json": pa.array(texts, pa.string())}), len(rows)
