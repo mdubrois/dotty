@@ -5,6 +5,7 @@ import re
 import signal
 import subprocess
 import sys
+from importlib import metadata
 from pathlib import Path
 
 # third-party imports
@@ -221,6 +222,11 @@ async def test_web_page(http):
         links += [f"web/{item}" for item in re.findall(r'from "\./(.+)"', file.text)]
     assert (await http.get("/web/../http.py")).status_code == 404
     assert (await http.get("/web/%2e%2e/http.py")).status_code == 404
+
+
+async def test_http_version(http):
+    answer = await http.get("/version")
+    assert answer.json() == {"version": metadata.version("dotty")}
 
 
 async def test_http_check(http, design):

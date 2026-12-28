@@ -7,6 +7,7 @@ import asyncio
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from importlib import metadata
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -373,6 +374,11 @@ def _add_live_routes(app: FastAPI, runs: RunService) -> None:
 
 
 def _add_page(app: FastAPI) -> None:
+    @app.get("/version")
+    async def version() -> dict[str, str]:
+        """Return the version of Dotty."""
+        return {"version": metadata.version("dotty")}
+
     @app.get("/", include_in_schema=False)
     async def page() -> FileResponse:
         """Return the web page."""

@@ -85,6 +85,7 @@ button.icon_button.tool { width: 32px; height: 32px; }
   border-bottom: 1px solid var(--line);
 }
 .top h1 { font-size: 17px; font-weight: 700; }
+.app_version { margin-left: -6px; color: var(--muted); font: 12px var(--mono); }
 .graph_title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .graph_title span { color: var(--muted); margin-left: 6px; }
 .graph_title span:empty { margin: 0; }

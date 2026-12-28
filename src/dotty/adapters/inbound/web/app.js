@@ -18,7 +18,7 @@ import { start_menu } from "./menu.js";
 import { search_node } from "./menus.js";
 import { save_picture } from "./picture.js";
 import { start_resizing } from "./resize.js";
-import { Run } from "./run.js";
+import { request, Run } from "./run.js";
 import { keep_session, kept_handle, kept_session } from "./session.js";
 import { restore_settings, written_settings } from "./settings.js";
 import { has_changes, selected_card, state } from "./state.js";
@@ -161,6 +161,12 @@ async function restore_run() {
   }
 }
 
+/** Show the version of the server next to the name of the page. */
+async function show_version() {
+  const { version } = await request("version");
+  by_id("app_version").textContent = `v${version}`;
+}
+
 function start_page() {
   start_canvas();
   start_resizing();
@@ -208,6 +214,7 @@ function start_page() {
   });
   window.addEventListener("pagehide", keep_page);
   setInterval(() => state.run?.cooking && refresh(), 100);
+  attempt(show_version());
   attempt(start_library((type) => attempt(add_type(type, middle_place()))));
   const session = kept_session();
   // Another address asks for another run.

@@ -76,6 +76,7 @@ In `adapters/inbound/http.py`, calling the same `run_service`:
 | Request | Purpose |
 | --- | --- |
 | `GET /` | The [web page](#web-page) |
+| `GET /version` | The `version` of Dotty, shown next to its name on the page |
 | `GET /node-types` | Registered types with their port schemas, whether each is the `latest` version, and whether its nodes need a `body` |
 | `POST /graphs/check` | Describe a `graph`, even unfinished, without cooking it: its conformed description, its `problems`, its `refused_edges`, the `ports` of every node by path, in `files` the graphs read from other files, and in `needed_inputs` the inputs that must have a value, by the path of their graph |
 | `POST /graphs/locate` | The `path` of a graph file, and its `name` from the graphs folder, from its `name` and exact `text`; or null |

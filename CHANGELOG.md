@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- GitHub template for bug reports and feature requests.
+- The web page shows the version of Dotty next to its name.
+- `GET /version` in the HTTP API.
+
 ## 0.2.0
 
 ### Added
