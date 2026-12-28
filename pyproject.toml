@@ -36,6 +36,9 @@ dev = [
     "black",
     "import-linter",
 ]
+docs = [
+    "mkdocs-material>=9.8.3",
+]
 
 [build-system]
 requires = ["hatchling"]

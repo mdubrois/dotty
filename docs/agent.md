@@ -2,14 +2,14 @@
 
 How to write a graph as JSON, and how to build, cook and inspect graphs in Python. For what
 the concepts mean and what each example looks like, read [human.md](human.md). To change
-Dotty itself, read [AGENTS.md](../AGENTS.md).
+Dotty itself, read [AGENTS.md](https://github.com/mdubrois/dotty/blob/main/AGENTS.md).
 
 The Python blocks below are cooked by the tests, in order, from the root of the repository.
 They need no API key.
 
 ## Procedure
 
-1. Start from the closest file in [examples/graphs](../examples/graphs)
+1. Start from the closest file in [examples/graphs](https://github.com/mdubrois/dotty/tree/main/examples/graphs)
    ([list](human.md#try-the-examples)).
 2. Look up the ports of the node types you need ([Find ports](#find-ports)). Do not guess
    names.
@@ -21,7 +21,7 @@ They need no API key.
 
 ## Write a graph in JSON
 
-This is [hello.json](../examples/graphs/hello.json), without its optional keys:
+This is [hello.json](https://github.com/mdubrois/dotty/blob/main/examples/graphs/hello.json), without its optional keys:
 
 ```json
 {
@@ -79,7 +79,7 @@ Unknown keys are errors. The complete format is in [graphs.md](spec/graphs.md).
 - An edge wins over a literal, and a literal over the default.
 - Types must match. `any` accepts everything, and `int` goes into `float`. A `list[str]`
   does not go into a `str`: join it first, as `notes` does in
-  [compare.json](../examples/graphs/compare.json).
+  [compare.json](https://github.com/mdubrois/dotty/blob/main/examples/graphs/compare.json).
 - An edge never crosses a level: pass values through the ports of the container.
 - No cycles. To loop, use `for-each` or `agent-loop`.
 
@@ -90,15 +90,15 @@ Port types: `str`, `int`, `float`, `bool`, `any`, `list[...]`, `dict[...]`, `mes
 
 | To | Use | Example |
 | --- | --- | --- |
-| Hold a text | `text-node` | [hello](../examples/graphs/hello.json) |
-| Join texts, or rejoin branches | `merge-texts` | [branches](../examples/graphs/branches.json) |
-| Choose a branch | `condition` | [branches](../examples/graphs/branches.json) |
-| Transform a value | `python-code` | [for-each](../examples/graphs/for-each.json) |
-| Repeat for each item | `for-each` | [for-each](../examples/graphs/for-each.json) |
-| Group nodes, or reuse a file | `graph`, `graph-file` | [nested](../examples/graphs/nested.json) |
-| Ask a model once | `inference` | [explainer](../examples/graphs/explainer.json) |
-| Let a model use tools | `mcp-list-tools`, `agent-loop` | [tools](../examples/graphs/tools.json) |
-| Continue a conversation | `agent-loop`, `messages` to `messages` | [discussion](../examples/graphs/discussion.json) |
+| Hold a text | `text-node` | [hello](https://github.com/mdubrois/dotty/blob/main/examples/graphs/hello.json) |
+| Join texts, or rejoin branches | `merge-texts` | [branches](https://github.com/mdubrois/dotty/blob/main/examples/graphs/branches.json) |
+| Choose a branch | `condition` | [branches](https://github.com/mdubrois/dotty/blob/main/examples/graphs/branches.json) |
+| Transform a value | `python-code` | [for-each](https://github.com/mdubrois/dotty/blob/main/examples/graphs/for-each.json) |
+| Repeat for each item | `for-each` | [for-each](https://github.com/mdubrois/dotty/blob/main/examples/graphs/for-each.json) |
+| Group nodes, or reuse a file | `graph`, `graph-file` | [nested](https://github.com/mdubrois/dotty/blob/main/examples/graphs/nested.json) |
+| Ask a model once | `inference` | [explainer](https://github.com/mdubrois/dotty/blob/main/examples/graphs/explainer.json) |
+| Let a model use tools | `mcp-list-tools`, `agent-loop` | [tools](https://github.com/mdubrois/dotty/blob/main/examples/graphs/tools.json) |
+| Continue a conversation | `agent-loop`, `messages` to `messages` | [discussion](https://github.com/mdubrois/dotty/blob/main/examples/graphs/discussion.json) |
 
 All are in the namespace `builtin`. The others are in
 [builtin-library.md](spec/builtin-library.md).

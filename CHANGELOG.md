@@ -1,7 +1,5 @@
 # Changelog
 
-## 0.2.0
-
 ### Added
 
 - A Postgres store, `dotty.postgres.PostgresStore`, with `schema_sql` for the migrations
@@ -22,4 +20,8 @@
 - Inside Dotty: `CookRepository` finds cook graphs by path or uid, and
   `ArtifactStore.write_graph` replaces `CookRepository.save`.
 
-Existing cook files work as before.
+## 0.1.0
+
+### Added
+
+- Initial release of Dotty with basic engine, cook graph handling, and file-based storage.

@@ -1,0 +1,30 @@
+site_name: Dotty
+site_description: Build and cook graphs of AI nodes.
+site_url: https://mdubrois.github.io/dotty/
+repo_url: https://github.com/mdubrois/dotty
+repo_name: mdubrois/dotty
+docs_dir: docs
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+nav:
+  - Home: index.md
+  - Guide: human.md
+  - For agents: agent.md
+  - Specification:
+      - spec/architecture.md
+      - spec/nodes.md
+      - spec/graphs.md
+      - spec/versioning.md
+      - spec/cooking.md
+      - spec/execution.md
+      - spec/control-flow.md
+      - spec/builtin-library.md
+      - spec/tokens.md
+      - spec/libraries.md
+      - spec/storage-and-events.md
+      - spec/interfaces.md
+      - spec/build-plan.md
