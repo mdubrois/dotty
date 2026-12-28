@@ -1,7 +1,7 @@
 # Dotty by example
 
 This guide explains Dotty with ten small graphs, from the simplest to an agent that uses
-tools. Each one is a file in [examples/graphs](../examples/graphs), shown as the web page
+tools. Each one is a file in [examples/graphs](https://github.com/mdubrois/dotty/tree/main/examples/graphs), shown as the web page
 shows it after cooking.
 
 If you are a program, or want the exact JSON and Python rules, read
@@ -35,7 +35,7 @@ DOTTY_ALLOW_INLINE_GRAPHS=1 DOTTY_GRAPHS_DIR=examples/graphs \
   uv run --env-file .env uvicorn --factory dotty.adapters.inbound.http:create_app
 ```
 
-`.env` holds your OpenRouter key ([README](../README.md#try-it)). Without one, remove
+`.env` holds your OpenRouter key ([README](https://github.com/mdubrois/dotty/blob/main/README.md#try-it)). Without one, remove
 `--env-file .env`: the examples that call no model still cook. Start commands from the
 root of the repository.
 
@@ -154,7 +154,7 @@ uv run --env-file .env dotty cook examples/graphs/compare.json \
 
 ![The tools graph: a list of weather tools and a question enter an agent](images/tools.png)
 
-`weather_tools` starts [a small MCP server](../examples/tools/weather_server.py) and lists
+`weather_tools` starts [a small MCP server](https://github.com/mdubrois/dotty/blob/main/examples/tools/weather_server.py) and lists
 its tools. `agent` is an *agent-loop*: the model asks for tools, Dotty calls them and sends
 back the results, until the model answers. *Steps* says how many times the model was asked.
 The weather is invented.
@@ -205,10 +205,10 @@ folder as private.
 
 ## Next
 
-- Use the web page: [README](../README.md#web-page)
+- Use the web page: [README](https://github.com/mdubrois/dotty/blob/main/README.md#web-page)
 - Write graphs in Python or JSON: [agent.md](agent.md)
 - Write your own node types: [libraries.md](spec/libraries.md), with
-  [an example](../examples/libraries/text_tools)
+  [an example](https://github.com/mdubrois/dotty/tree/main/examples/libraries/text_tools)
 
 To make the images again after changing an example or the page:
 

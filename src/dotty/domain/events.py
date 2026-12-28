@@ -103,7 +103,8 @@ class RunStarted(Event):
     """A run began."""
 
     type: Literal["run_started"] = "run_started"
-    cook_path: str
+    cook_path: str | None = None
+    """The cook file, if the store has files. ``node_uid`` is the cook uid."""
 
 
 class NodeQueued(Event):

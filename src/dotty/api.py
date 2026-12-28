@@ -8,15 +8,20 @@ import json
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 # local imports
-from dotty.adapters.outbound.cook_repository import FileCookRepository
+from dotty.adapters.outbound.cook_repository import read_graph_file
 from dotty.adapters.outbound.files import write_bytes
+from dotty.adapters.outbound.vault import Vault
 from dotty.application.conform_service import ConformMode
 from dotty.application.cook_graph import CookGraph
 from dotty.application.graph import Graph as _Graph
 from dotty.application.graph_files import GraphFiles, load_spec
+from dotty.application.ports.artifact_store import StoreSettings
 from dotty.application.ports.cipher import Cipher
+from dotty.application.ports.environment import Environment
+from dotty.application.ports.inference_provider import InferenceProvider
 from dotty.application.registry import Registry
 from dotty.application.run import Run, RunRequest, RunResult
 from dotty.application.run_service import RunService
@@ -27,13 +32,15 @@ from dotty.domain.node import Node
 from dotty.domain.services import DataCollection
 from dotty.domain.versioning import ConformReport
 
-_repository = FileCookRepository(sqlite=False, inline_limit=0)
+
+def _read(path: Path) -> dict[str, Any]:
+    return read_graph_file(path, Vault())
 
 
 class Graph(_Graph):
     """A graph under construction, using the installed libraries."""
 
-    files = GraphFiles(_repository.read)
+    files = GraphFiles(_read)
 
     def __init__(
         self,
@@ -97,7 +104,7 @@ def load_graph(
     registry = registry or default_registry()
     path = Path(path)
     spec, report = load_spec(
-        _repository.read(path), registry, conform, files=Graph.files, path=path
+        _read(path), registry, conform, files=Graph.files, path=path
     )
     return Graph.from_spec(spec, registry), report
 
@@ -115,7 +122,9 @@ class Engine:
         *,
         libraries: Sequence[str | Path] | None = None,
         node_types: Mapping[str, Sequence[type[Node]]] | None = None,
-        store: str = "sqlite",
+        store: str | StoreSettings = "sqlite",
+        environment: Environment | None = None,
+        inference: Mapping[str, InferenceProvider] | None = None,
         service: RunService | None = None,
     ) -> None:
         """Create an engine.
@@ -124,16 +133,23 @@ class Engine:
             ``DOTTY_LIBRARY_PATH``.
         :param node_types: Node classes to add, by namespace.
         :param store: ``sqlite``, one database per cook graph, or
-            ``filesystem``, many JSON files that any tool can read.
+            ``filesystem``, many JSON files that any tool can read, or a
+            ``PostgresStore``.
+        :param environment: Replaces ``os.environ`` for this engine: API keys,
+            ``ENV_VAR`` dynamic variables and ``DOTTY_*`` settings.
+        :param inference: Replaces model providers, by name, for example
+            ``{"openrouter": fake}`` in tests.
         :param service: Replaces everything above, in tests.
         """
         if service is None:
             registry = (
-                default_registry()
+                default_registry(environment)
                 if libraries is None and not node_types
                 else make_registry(libraries or (), node_types)
             )
-            service = make_run_service(registry, store=store)
+            service = make_run_service(
+                registry, store=store, environment=environment, inference=inference
+            )
         self.service = service
 
     @property
@@ -141,9 +157,47 @@ class Engine:
         """The node types that this engine knows."""
         return self.service.registry
 
+    def open(
+        self,
+        cook: str | Path | UUID,
+        *,
+        cipher: Cipher | None = None,
+        owner: str | None = None,
+    ) -> CookGraph:
+        """Return a cook graph, to change it, cook it again or read its data.
+
+        :param cook: The ``cook_uid`` of a result, or the path of a cook file.
+        :param cipher: The one that it was cooked with, if any.
+        :param owner: The one that it was cooked for, if any.
+        :raises NotFoundError: If it does not exist, or has another owner.
+        :raises EncryptionError: If the cipher is missing or wrong.
+        """
+        opened = self.service.open(cook, cipher, owner)
+        if not isinstance(opened, CookGraph):
+            raise GraphValidationError(
+                [f"graph: {cook} is a design graph; use load_graph"]
+            )
+        return opened
+
+    def delete_cook(self, cook: str | Path | UUID, *, owner: str | None = None) -> None:
+        """Delete a cook graph and all its data, from a Postgres store.
+
+        A run that is cooking it stops.
+
+        :raises NotFoundError: If it does not exist, or has another owner.
+        """
+        self.service.delete_cook(cook, owner)
+
+    def delete_cooks(self, *, owner: str) -> int:
+        """Delete all the cook graphs of an owner, from a Postgres store.
+
+        :returns: How many there were.
+        """
+        return self.service.delete_cooks(owner)
+
     def prepare(
         self,
-        graph: _Graph | str | Path,
+        graph: _Graph | str | Path | UUID,
         *,
         inputs: Mapping[str, Any] | None = None,
         context_options: Mapping[str, Any] | None = None,
@@ -153,6 +207,7 @@ class Engine:
         data_collection: DataCollection | None = None,
         zdr: bool | None = None,
         cipher: Cipher | None = None,
+        owner: str | None = None,
     ) -> CookGraph:
         """Duplicate a design graph without cooking it.
 
@@ -170,12 +225,13 @@ class Engine:
                 data_collection=data_collection,
                 zdr=zdr,
                 cipher=cipher,
+                owner=owner,
             ),
         )
 
     async def start(
         self,
-        graph: _Graph | CookGraph | str | Path,
+        graph: _Graph | CookGraph | str | Path | UUID,
         *,
         inputs: Mapping[str, Any] | None = None,
         context_options: Mapping[str, Any] | None = None,
@@ -190,10 +246,12 @@ class Engine:
         data_collection: DataCollection | None = None,
         zdr: bool | None = None,
         cipher: Cipher | None = None,
+        owner: str | None = None,
     ) -> Run:
         """Start cooking.
 
-        :param graph: A design graph, or a cook graph to resume.
+        :param graph: A design graph, or a cook graph to resume, or its
+            ``cook_uid``.
         :param inputs: Inputs of the graph.
         :param context_options: Values of ``${CONTEXT_OPTIONS.name}``.
         :param cook_folder: Where to write the cook graph and its data.
@@ -209,7 +267,11 @@ class Engine:
         :param zdr: Whether to use only providers that keep nothing (zero data
             retention). Applies like ``data_collection``.
         :param cipher: Encrypts all that this cook writes, for example an
-            ``AesGcmCipher``. Resuming the cook file needs the same one.
+            ``AesGcmCipher``. Resuming the cook needs the same one.
+        :param owner: Who a new cook graph belongs to, in a Postgres store. It is
+            needed to open it again.
+        :raises CookLockedError: If another run is cooking the cook graph.
+        :raises CookChangedError: If it changed elsewhere since it was opened.
         """
         return await self.service.start(
             graph,
@@ -227,11 +289,14 @@ class Engine:
                 data_collection=data_collection,
                 zdr=zdr,
                 cipher=cipher,
+                owner=owner,
             ),
         )
 
     async def cook(
-        self, graph: _Graph | CookGraph | str | Path, **options: Any  # noqa: ANN401
+        self,
+        graph: _Graph | CookGraph | str | Path | UUID,
+        **options: Any,  # noqa: ANN401
     ) -> RunResult:
         """Cook and wait for the result. See ``start`` for the options."""
         run = await self.start(graph, **options)
@@ -242,7 +307,9 @@ class Engine:
             raise
 
     def cook_sync(
-        self, graph: _Graph | CookGraph | str | Path, **options: Any  # noqa: ANN401
+        self,
+        graph: _Graph | CookGraph | str | Path | UUID,
+        **options: Any,  # noqa: ANN401
     ) -> RunResult:
         """Cook from code that has no event loop. See ``start``."""
         return asyncio.run(self.cook(graph, **options))

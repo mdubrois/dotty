@@ -111,7 +111,8 @@ def test_agent_guide_code(tmp_path):
     text = (ROOT / "docs/agent.md").read_text()
     (tmp_path / "examples").symlink_to(ROOT / "examples")
     blocks = re.findall(r"```python\n(.*?)```", text, re.S)
-    output = "".join(run_python(["-c", block], tmp_path) for block in blocks)
+    alone = [block for block in blocks if "PostgresStore" not in block]
+    output = "".join(run_python(["-c", block], tmp_path) for block in alone)
     for expected in (
         "input operand",
         "['Hello Ada', 'Hello Alan']",
@@ -120,6 +121,17 @@ def test_agent_guide_code(tmp_path):
         "whisper cooked None",
     ):
         assert expected in output
+
+
+def test_agent_guide_code_for_postgres(tmp_path, postgres_database, monkeypatch):
+    dsn, schema = postgres_database
+    monkeypatch.setenv("DATABASE_URL", dsn)
+    monkeypatch.setenv("COOK_KEY", "ab" * 32)
+    (tmp_path / "examples").symlink_to(ROOT / "examples")
+    text = (ROOT / "docs/agent.md").read_text()
+    [block] = re.findall(r"```python\n([^`]*?PostgresStore.*?)```", text, re.S)
+    output = run_python(["-c", block.replace('"dotty")', f'"{schema}")')], tmp_path)
+    assert output.startswith("cooked ") and "0 others" in output
 
 
 def test_agent_guide_json():

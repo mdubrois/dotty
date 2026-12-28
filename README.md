@@ -69,6 +69,49 @@ To write your own node types, see
 [examples/libraries/text_tools](examples/libraries/text_tools) and
 [docs/spec/libraries.md](docs/spec/libraries.md).
 
+## Postgres, Vercel and Neon
+
+The Postgres store keeps cook graphs and all their data in a database, and nothing on the
+disk. A cook started on one machine can be resumed on another.
+
+1. Install the extra: `dotty[postgres]`.
+2. Put the tables in your own migrations. Dotty never creates them:
+
+   ```bash
+   python -c 'from dotty.postgres import schema_sql; print(schema_sql("dotty"))'
+   ```
+
+   Apply it with the role that owns your schema. The role of the application only needs
+   `USAGE` on the schema, and `SELECT`, `INSERT`, `UPDATE` and `DELETE` on its tables.
+3. Give the store to the engine:
+
+   ```python
+   import os
+
+   from dotty import AesGcmCipher, Engine
+   from dotty.postgres import PostgresStore
+
+   engine = Engine(store=PostgresStore(os.environ["DATABASE_URL"], schema="dotty"))
+   result = await engine.cook(graph, cipher=AesGcmCipher(key), owner="user-1")
+   result.cook_uid  # keep it in your own tables, to open the cook again
+   ```
+
+On Vercel with Neon:
+
+- **Connection string:** use the *pooled* one in the application, whose host contains
+  `-pooler`, as Neon gives it, with `sslmode=require` and `channel_binding=require`. Use the direct one for migrations.
+- **Time limit:** a function that is stopped loses no finished node. Cook the same
+  `cook_uid` again to go on. `CookLockedError` lasts up to a minute after a crash: try
+  again. An `unsafe` tool that was interrupted is not repeated by itself.
+- **Your tables:** `dotty.cooks` has the stable columns `id` and `owner`. Deleting a row
+  deletes the whole cook, and you can refer to it with a foreign key.
+- **Users:** `Engine(environment=...)` gives an engine its own variables, such as the API
+  key of a user, instead of `os.environ`.
+- **Size:** Dotty and its dependencies take about 270 MB on Linux, of which `pyarrow` is
+  186 MB. Vercel allows 500 MB for a Python function.
+
+[The specification](docs/spec/storage-and-events.md#postgres) has the details.
+
 ## Web page
 
 ```bash
@@ -155,7 +198,7 @@ DOTTY_GRAPHS_DIR=examples/graphs \
 
 ## Security
 
-- **There is no authentication in 0.1.** Keep the server on `127.0.0.1`, which is the
+- **The server has no authentication.** Keep the server on `127.0.0.1`, which is the
   default. It only answers to `localhost`. To use another name, add it to
   `DOTTY_ALLOWED_HOSTS`, with commas between names.
 - Loading a library runs its code, and a graph can start programs. Use only libraries

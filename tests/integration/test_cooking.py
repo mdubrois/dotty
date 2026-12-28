@@ -16,7 +16,7 @@ from dotty import (
     SchedulerNotAvailableError,
     save_graph,
 )
-from dotty.adapters.outbound.cook_repository import FileCookRepository
+from dotty.adapters.outbound.sqlite_store import SqliteArtifactStore
 from dotty.application.cook_session import CookSession
 from dotty.domain.identity import child_uid
 from dotty.domain.services import PrivacyRules
@@ -305,9 +305,9 @@ async def test_events_are_numbered_and_replayed(engine, folder):
 
 async def test_few_files_are_written(engine, folder, monkeypatch):
     saved = []
-    save = FileCookRepository.save
+    save = SqliteArtifactStore.write_graph
     monkeypatch.setattr(
-        FileCookRepository, "save", lambda *args: (saved.append(1), save(*args))
+        SqliteArtifactStore, "write_graph", lambda *args: (saved.append(1), save(*args))
     )
     names = [f"n{number}" for number in range(10)]
     first = await engine.cook(chain(engine, *names), cook_folder=folder)

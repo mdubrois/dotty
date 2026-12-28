@@ -5,6 +5,7 @@ Hexagonal architecture. Dependencies point inward only.
 ```text
 src/dotty/
   __init__.py          Public API re-exports; nothing else is public
+  postgres.py          PostgresStore and schema_sql, for the extra postgres
   api.py               Python facade: Graph, load_graph, Engine
   bootstrap.py         Composition root: the only place that wires adapters
   domain/              Pure logic. No I/O, no asyncio, no clock, no os.environ
@@ -53,7 +54,7 @@ src/dotty/
                        cooking.js runs
     outbound/          openrouter.py, mcp_client.py, cook_repository.py,
                        filesystem_store.py, sqlite_store.py, value_store.py,
-                       vault.py, aes_cipher.py,
+                       vault.py, aes_cipher.py, postgres/ (the Postgres store),
                        library_loader.py, system_clock.py, environment.py, local_files.py,
                        httpx_client.py, schedulers/
   runner/              Child-process entry points: python -m dotty.runner, and
@@ -85,14 +86,14 @@ Outbound ports, each a `typing.Protocol` in `application/ports/`:
 | `inference_provider` | Chat completion, streaming, context window of a model | OpenRouter |
 | `embedding_provider` | Text embeddings | OpenRouter |
 | `tool_client` | List and call tools | MCP through FastMCP, local Python callable |
-| `artifact_store` | Cook files, cook records, cache lookup, logs, run events | SQLite (default), filesystem |
+| `artifact_store` | Cook files, cook records, cache lookup, logs, run events | SQLite (default), filesystem, Postgres |
 | `scheduler` | Run the code of one leaf node somewhere, and return its logs, chunks and result | in-process, out-of-process |
 | `library_source` | Discover node types | Folder loader |
 | `file_access` | Text files that nodes read and write, encrypted or not | Local files |
 | `web_client` | Web requests of nodes, each sent once | httpx |
 | `clock` | Wall and monotonic time | System; fake in tests |
 | `environment` | Read environment variables | `os.environ`; fake in tests |
-| `value_store` | Large values, messages and vectors, by reference | Parquet files; messages in the artifact store |
+| `value_store` | Large values, messages and vectors, by reference | Parquet files, or rows of Postgres; messages in the artifact store |
 | `cipher` | Encrypt the data of a cook, given by the caller | AES-256-GCM |
 | `token_counter` | Estimate tokens in messages | 4 characters per token |
 
@@ -103,9 +104,15 @@ Outbound ports, each a `typing.Protocol` in `application/ports/`:
   against the JSON Schema of the tool before calling it; `fastmcp` needs it anyway),
   `cryptography` (encrypted cook data; `fastmcp` needs it anyway).
 - Extra `server`: `fastapi`, `uvicorn`.
+- Extra `postgres`: `psycopg[binary]>=3.3`, the driver of the Postgres store. Synchronous,
+  like the methods of the stores.
 - Dev: `pytest`, `pytest-asyncio`, `respx`, `ruff`, `black`, `import-linter`.
 - Only Python 3.14 is supported; `.python-version` selects it for uv and CI.
 - Do not add a runtime dependency without recording why in this list.
+
+A `CookRef` finds a cook graph: the `Path` of its file, or its `UUID` in a database.
+`CookRepository` creates, reads and deletes cook graphs; only the holder of the lock
+changes one, through `ArtifactStore.write_graph`.
 
 networkx is used for cycle detection, topological order, ancestors and
 descendants. The Pydantic models are the source of truth; build the `DiGraph` from

@@ -40,7 +40,8 @@ request. Do not leave stubs for later milestones.
    languages, scheduler and environment inheritance, timeouts.
    *Done when:* the scheduler contract tests pass for both schedulers, and the
    precedence argument, node, parent, default is tested.
-8. **Interfaces and storage.** CLI, HTTP API, SSE, SQLite adapter.
+8. **Interfaces and storage.** CLI, HTTP API, SSE, SQLite adapter. Postgres adapter
+   in 0.2.
 9. **Documentation.** README, runnable examples, one example library.
 
 ## Not in 0.1

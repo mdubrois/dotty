@@ -7,30 +7,53 @@ worker threads, so that they never block the event loop.
 from __future__ import annotations
 
 # system imports
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeAlias
+from uuid import UUID
 
 # local imports
 from dotty.application.ports.cipher import Cipher
 from dotty.application.ports.value_store import ValueStore
+from dotty.domain.errors import NotFoundError
 from dotty.domain.events import CookRecord, Event, RunRecord
+
+CookRef: TypeAlias = Path | UUID
+"""What a cook graph is found by: its file, or its uid in a database."""
+
+
+def no_cook(ref: CookRef) -> NotFoundError:
+    """Return the error for a cook graph that is missing, or of another owner."""
+    return NotFoundError(f"There is no cook graph {ref}.")
 
 
 class ArtifactStore(Protocol):
-    """The data of one cook graph."""
+    """The data of one cook graph.
 
-    def lock(self) -> None:
+    Only the holder of the lock may write.
+    """
+
+    event_interval: float
+    """Seconds during which events are grouped, before they are stored."""
+
+    def lock(self, on_lost: Callable[[], None] | None = None) -> None:
         """Take the lock of the cook graph.
 
+        :param on_lost: Called from any thread, once, if another run takes the
+            lock over. Nothing can be written any more.
         :raises CookLockedError: If another run holds it.
+        :raises CookChangedError: If the graph changed since it was read.
         """
         ...
 
     def unlock(self) -> None:
         """Release the lock."""
+        ...
+
+    def write_graph(self, graph: dict[str, Any]) -> None:
+        """Replace the cook graph, atomically."""
         ...
 
     def write_record(
@@ -108,12 +131,23 @@ class CookData:
     values: ValueStore
 
 
+@dataclass(frozen=True)
+class StoredCook:
+    """A graph as it was read.
+
+    ``revision`` changes each time a cook graph is written, where a store counts it.
+    """
+
+    graph: dict[str, Any]
+    revision: int = 0
+
+
 class CookRepository(Protocol):
-    """Cook files, and the data folder next to each."""
+    """Where cook graphs and their data are."""
 
     @property
     def encrypted(self) -> bool:
-        """Whether cook files and their data are encrypted."""
+        """Whether cook graphs and their data are encrypted."""
         ...
 
     def with_cipher(self, cipher: Cipher) -> CookRepository:
@@ -121,34 +155,75 @@ class CookRepository(Protocol):
         ...
 
     def create(
-        self, folder: Path, stem: str, time: datetime, graph: dict[str, Any]
-    ) -> Path:
-        """Write a new cook file, under a name that is not taken.
+        self,
+        graph: dict[str, Any],
+        *,
+        name: str,
+        time: datetime,
+        folder: Path,
+        owner: str | None = None,
+    ) -> CookRef:
+        """Store a new cook graph.
 
-        :param folder: Created if missing.
-        :param stem: Name of the design graph.
-        :param time: Local time to put in the name.
+        :param graph: Its description, with its uid.
+        :param name: Name of the design graph.
+        :param time: Local time to put in the name of its file, if it has one.
+        :param folder: For its file. Created if missing.
+        :param owner: The only one who can open it, or None for anyone.
         """
         ...
 
-    def save(self, path: Path, graph: dict[str, Any]) -> None:
-        """Replace a graph file atomically."""
-        ...
+    def read(self, ref: CookRef, *, owner: str | None = None) -> StoredCook:
+        """Read a cook graph, or the file of a design graph, never encrypted.
 
-    def read(self, path: Path) -> dict[str, Any]:
-        """Read a graph file. A design graph is never encrypted.
-
-        :raises NotFoundError: If it does not exist.
+        :raises NotFoundError: If it does not exist, or has another owner.
         :raises GraphValidationError: If it is not a JSON object.
         :raises EncryptionError: If it needs a cipher, or another one, or is a
-            cook file that should be encrypted and is not.
+            cook graph that should be encrypted and is not.
         """
         ...
 
-    def list_files(self, folder: Path) -> list[Path]:
-        """Return the graph files of a folder."""
+    def find(self, uid: str, folder: Path) -> CookRef:
+        """Return where the cook graph with a uid is.
+
+        :param folder: Where cook files are.
+        :raises NotFoundError: If a store of files has none.
+        """
         ...
 
-    def open_data(self, path: Path) -> CookData:
-        """Open the data of a cook file, creating its folder."""
+    def list_cooks(self, folder: Path) -> Iterator[tuple[CookRef, dict[str, Any]]]:
+        """Yield the cook graphs that can be read, with their description.
+
+        :param folder: Where cook files are.
+        :raises DottyError: If this repository does not list them.
+        """
+        ...
+
+    def open_data(self, ref: CookRef, revision: int = 0) -> CookData:
+        """Open the data of a cook graph.
+
+        :param revision: The one that was read, to notice later changes.
+        """
+        ...
+
+    def delete(self, ref: CookRef, *, owner: str | None = None) -> None:
+        """Delete a cook graph and all its data.
+
+        :raises NotFoundError: If it does not exist, or has another owner.
+        """
+        ...
+
+    def delete_all(self, *, owner: str) -> int:
+        """Delete the cook graphs of an owner, and return how many there were."""
+        ...
+
+
+class StoreSettings(Protocol):
+    """A store that ``Engine`` can be given instead of a name."""
+
+    def repository(self, inline_limit: int) -> CookRepository:
+        """Return the cook graphs of this store.
+
+        :param inline_limit: Largest JSON size kept in cook records.
+        """
         ...

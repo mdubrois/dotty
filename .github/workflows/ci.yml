@@ -10,6 +10,26 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: dotty
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+      pgbouncer:
+        # 1.26.2
+        image: edoburu/pgbouncer@sha256:60da975e9d47dd4785df5f855ee803dd54a185cc9509a6c81497b18756cabc08
+        env:
+          DATABASE_URL: postgres://postgres:dotty@postgres:5432/postgres
+          POOL_MODE: transaction
+          AUTH_TYPE: scram-sha-256
+        ports: ["6432:5432"]
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:dotty@127.0.0.1:5432/postgres
+      TEST_POOLER_URL: postgresql://postgres:dotty@127.0.0.1:6432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5

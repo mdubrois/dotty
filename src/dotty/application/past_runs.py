@@ -29,10 +29,10 @@ class CookSummary(BaseModel):
 
     cook_uid: str
     name: str
-    file: str
-    """Name of the cook file."""
-    path: str
-    """Full path of the cook file."""
+    file: str | None
+    """Name of the cook file, if it has one."""
+    path: str | None
+    """Full path of the cook file, if it has one."""
     created_at: str
     run_id: str | None = None
     """The run that is cooking it, else the last one that finished."""

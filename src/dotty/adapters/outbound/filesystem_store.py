@@ -4,13 +4,13 @@ from __future__ import annotations
 
 # system imports
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 # local imports
 from dotty.adapters.outbound.files import FileLock, write_bytes
-from dotty.adapters.outbound.vault import Vault
+from dotty.adapters.outbound.vault import COOK_FILE, Vault
 from dotty.domain.events import CookRecord, Event, RunRecord, parse_event
 from dotty.domain.messages import Json
 
@@ -18,18 +18,35 @@ from dotty.domain.messages import Json
 class FilesystemArtifactStore:
     """Data of one cook graph, as JSON files."""
 
-    def __init__(self, folder: Path, vault: Vault) -> None:
+    event_interval = 0.0
+
+    def __init__(self, cook_file: Path, vault: Vault) -> None:
         """Open the store.
 
-        :param folder: Data folder of the cook graph.
+        :param cook_file: File of the cook graph. Its data folder is beside it.
         :param vault: Encrypts the files, or not.
         """
-        self._folder = folder
+        self._cook_file = cook_file
+        self._folder = folder = cook_file.with_suffix("")
         self._vault = vault
         for name in ("artifacts", "cache", "runs"):
             (folder / name).mkdir(parents=True, exist_ok=True)
-        lock = FileLock(folder / "lock")
-        self.lock, self.unlock = lock.lock, lock.unlock
+        self._lock = FileLock(folder / "lock")
+
+    def lock(self, on_lost: Callable[[], None] | None = None) -> None:
+        """Take the lock of the cook graph. The system never takes it back.
+
+        :raises CookLockedError: If another run holds it.
+        """
+        self._lock.lock()
+
+    def unlock(self) -> None:
+        """Release the lock."""
+        self._lock.unlock()
+
+    def write_graph(self, graph: dict[str, Any]) -> None:
+        """Replace the cook file atomically."""
+        self._vault.write_json(self._cook_file, graph, COOK_FILE)
 
     def _write(self, name: str, value: Json, *, durable: bool = False) -> None:
         self._vault.write_json(self._folder / name, value, name, durable=durable)

@@ -43,6 +43,20 @@ keeps 100. `find` also reads finished runs from the cook folder, so HTTP shows o
 even after a restart, with the cook graph as it is now. A run that was interrupted before
 its end is not stored: its cook graph is, and resuming it reuses what was cooked.
 
+`Engine` takes, besides the libraries:
+
+| Argument | Meaning |
+| --- | --- |
+| `store` | `sqlite` (default), `filesystem`, or a `PostgresStore` |
+| `environment` | An object with `get(name) -> str \| None` that replaces `os.environ` for this engine: `ENV_VAR` dynamic variables, inherited variables and `DOTTY_*` settings |
+| `inference` | Model providers by name, for example `{"openrouter": fake}` in tests |
+
+- `result.cook_uid` identifies the cook graph, with every store. `result.cook_path` is its
+  file, or `None` in Postgres. `cook`, `start` and `open` take either.
+- `engine.open(cook, cipher=..., owner=...)` returns the cook graph.
+- `owner`, `engine.delete_cook(cook, owner=...)` and `engine.delete_cooks(owner=...)` need
+  the [Postgres store](storage-and-events.md#postgres).
+
 ## Privacy of a run
 
 `data_collection="deny"` and `zdr=True`, given to `start`, `cook` or `prepare`, apply to
@@ -100,7 +114,7 @@ In `adapters/inbound/http.py`, calling the same `run_service`:
   name in `DOTTY_ALLOWED_HOSTS`, separated by commas: a web site can point its own name
   at this computer. Refuse also a request other than a GET whose `Origin` is another
   site.
-- Bind to `127.0.0.1` by default. There is no authentication in 0.1; say so in the
+- Bind to `127.0.0.1` by default. There is no authentication; say so in the
   README.
 
 ## Web page

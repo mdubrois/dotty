@@ -26,7 +26,13 @@ from dotty.application.scope import Scope, Selection, Settled, select, settled_v
 from dotty.application.validation import adapter_of
 from dotty.application.value_codec import encode
 from dotty.domain.cook_key import digest
-from dotty.domain.errors import GraphValidationError, NotFoundError
+from dotty.domain.errors import (
+    DottyError,
+    GraphValidationError,
+    LeaseLostError,
+    NotFoundError,
+    StoreError,
+)
 from dotty.domain.events import (
     Event,
     NodeStatus,
@@ -61,6 +67,7 @@ class RunRequest:
     data_collection: DataCollection | None = None
     zdr: bool | None = None
     cipher: Cipher | None = field(default=None, repr=False)
+    owner: str | None = None
 
 
 @dataclass(frozen=True)
@@ -72,7 +79,21 @@ class RunResult:
     outputs: dict[str, Any]
     errors: dict[str, str] = field(default_factory=dict)
     usage: UsageReport | None = None
+    cook_uid: str = ""
+    """Uid of the cook graph, to open it again."""
     cook_path: Path | None = None
+    """Its file, or None if it is in a database."""
+
+
+def _store_failure(errors: BaseExceptionGroup) -> DottyError | None:
+    """Return why nothing can be written, if this is what stopped a run."""
+    for kind in (LeaseLostError, StoreError):
+        found = errors.subgroup(kind)
+        while isinstance(found, BaseExceptionGroup):
+            found = found.exceptions[0]
+        if isinstance(found, DottyError):
+            return found
+    return None
 
 
 class _Lookup:
@@ -121,6 +142,7 @@ class Run(RunData):
         adapters: Adapters,
         registry: Registry,
         previous: list[RunRecord],
+        lost: asyncio.Event,
     ) -> None:
         """Prepare a run. ``RunService`` starts it.
 
@@ -129,6 +151,7 @@ class Run(RunData):
         :param adapters: The outside world.
         :param registry: Known node types.
         :param previous: Earlier runs of the same cook graph.
+        :param lost: Set if another run takes the cook graph over.
         """
         super().__init__(cook_graph, new_uid())
         self._request = request
@@ -153,6 +176,7 @@ class Run(RunData):
         self._started_at = utc_text(adapters.clock)
         self._finished_at: str | None = None
         self._cancelled = False
+        self._lost = lost
         self._main: asyncio.Task[None] | None = None
         self.recook = frozenset(self._lookup.known(name) for name in request.recook)
         self.selection = self._select()
@@ -251,6 +275,7 @@ class Run(RunData):
                 if status.status == "failed"
             },
             usage=self.usage(),
+            cook_uid=self.cook_graph.uid,
             cook_path=self.cook_graph.path,
         )
 
@@ -341,16 +366,17 @@ class Run(RunData):
                 group.create_task(self._events.write())
                 try:
                     await self._look(tools)
+                    path = self.cook_graph.path
                     self._events.emit(
                         RunStarted,
                         self.cook_graph.uid,
                         "",
-                        cook_path=str(self.cook_graph.path),
+                        cook_path=str(path) if path else None,
                     )
                     self._cooking = group.create_task(self._cook(holder[0], group))
                     if self._cancelled:
                         self._cooking.cancel()
-                    await asyncio.wait([self._cooking])
+                    await self._wait(self._cooking)
                     if self._cooking.cancelled():
                         self._state = "cancelled"
                     if self.selection is not None:
@@ -366,6 +392,8 @@ class Run(RunData):
                 self.run_id,
                 exc_info=not self.cook_graph.repository.encrypted,
             )
+            if (failure := _store_failure(errors)) is not None:
+                raise failure from None
             raise
         finally:
             for client in clients.values():
@@ -373,6 +401,25 @@ class Run(RunData):
             await tool_client.close()
             self.cook_graph.graph.unlock()
             await asyncio.to_thread(self._store.unlock)
+
+    async def _wait(self, cooking: asyncio.Task[None]) -> None:
+        """Wait for the end of the cooking, and stop it if the lock is lost.
+
+        :raises LeaseLostError: If it is.
+        """
+        lost = asyncio.create_task(self._lost.wait())
+        try:
+            await asyncio.wait([cooking, lost], return_when=asyncio.FIRST_COMPLETED)
+            if self._lost.is_set():
+                cooking.cancel()
+            await asyncio.wait([cooking])
+        finally:
+            lost.cancel()
+        if self._lost.is_set():
+            raise LeaseLostError(
+                f"The run {self.run_id} stopped: another one took the cook graph "
+                "over, or it was deleted. Open it again to see its results."
+            )
 
     async def _look(self, tools: RunTools) -> None:
         """Find the status of nodes that this run did not reach."""

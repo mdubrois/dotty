@@ -153,6 +153,8 @@ writes the comments, and Black joins lines that fit: do not do either by hand.
 - Unit tests cover `domain` and `application` with in-memory fakes. Contract tests
   run one suite against every adapter of a port. Integration tests use real files
   and processes.
+- Tests of the Postgres store need `TEST_DATABASE_URL`, and `TEST_POOLER_URL` for the same
+  database through PgBouncer in transaction mode. They are skipped without them.
 - Use the fake clock and `asyncio.Event`, never `sleep`, to test timing and
   parallelism.
 - Skip Ruby, Go and Rust tests when the tool is not installed; a Python script used

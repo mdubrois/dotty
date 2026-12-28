@@ -2,7 +2,9 @@
 
 # system imports
 import multiprocessing
+import time
 from datetime import datetime
+from pathlib import Path
 
 # third-party imports
 import pytest
@@ -11,25 +13,48 @@ import pytest
 from dotty import AesGcmCipher, CookLockedError, EncryptionError, NotFoundError
 from dotty.adapters.outbound.cook_repository import FileCookRepository
 from dotty.adapters.outbound.value_store import ParquetValueStore
-from dotty.adapters.outbound.vault import Vault
 from dotty.application.value_codec import decode, encode
 from dotty.domain.events import CookRecord, NodeLog, NodeStarted, RunRecord, Timing
+from dotty.domain.identity import new_uid
+from dotty.postgres import PostgresStore
 from helpers import hold_lock
 
 CIPHER = AesGcmCipher(bytes(32))
 
 
-@pytest.fixture(
-    params=["filesystem", "sqlite", "filesystem-encrypted", "sqlite-encrypted"]
-)
-def opened(request, tmp_path):
-    kind, _, encrypted = request.param.partition("-")
-    cipher = CIPHER if encrypted else None
-    repository = FileCookRepository(
-        sqlite=kind == "sqlite", inline_limit=100, cipher=cipher
+LEASE = 1.5
+"""Seconds before Postgres forgets a dead owner."""
+
+
+@pytest.fixture(params=["filesystem", "sqlite", "postgres", "pooler"])
+def make_repository(request):
+    """Return a function that makes a repository, as another process would."""
+
+    def make(limit=100):
+        if request.param in ("filesystem", "sqlite"):
+            sqlite = request.param == "sqlite"
+            return FileCookRepository(sqlite=sqlite, inline_limit=limit)
+        dsn, schema = request.getfixturevalue(f"{request.param}_database")
+        store = PostgresStore(dsn, schema=schema, lease_seconds=LEASE)
+        return store.repository(limit)
+
+    make()
+    return make
+
+
+@pytest.fixture(params=["plain", "encrypted"])
+def opened(request, make_repository, tmp_path):
+    """Return a repository, a cook graph and its data, locked as during a run."""
+    repository = make_repository()
+    if request.param == "encrypted":
+        repository = repository.with_cipher(CIPHER)
+    ref = repository.create(
+        {"uid": new_uid(), "a": 1}, name="g", time=datetime(2026, 1, 2), folder=tmp_path
     )
-    path = repository.create(tmp_path, "g", datetime(2026, 1, 2), {"a": 1})
-    return repository, path, repository.open_data(path).artifacts
+    store = repository.open_data(ref).artifacts
+    store.lock()
+    yield repository, ref, store
+    store.unlock()
 
 
 def record(cook_id="c1", status="cooked"):
@@ -49,14 +74,14 @@ def record(cook_id="c1", status="cooked"):
     )
 
 
-def test_records_and_cache(opened):
+def test_records_and_cache(opened, make_repository):
     repository, path, store = opened
     assert store.find_cached("k") is store.read_record("c1") is None
     store.write_record(record())
     store.write_record(record("c0", "failed"))
     assert store.find_cached("k") == record(), "a failure is not a result"
     store.write_record(record("c2"))
-    other = FileCookRepository(sqlite=False, inline_limit=1)
+    other = make_repository(limit=1)
     if repository.encrypted:
         with pytest.raises(EncryptionError, match="Give the cipher"):
             other.open_data(path).artifacts.read_record("c1")
@@ -107,27 +132,47 @@ def test_events_are_read_with_a_cursor(opened):
 
 def test_runs(opened):
     store = opened[2]
-    for run_id, time in (("b", "2"), ("a", "1"), ("c", "3")):
+    for run_id, started in (("b", "2"), ("a", "1"), ("c", "3")):
         store.write_run(
-            RunRecord(run_id=run_id, cook_uid="u", status="cooked", started_at=time)
+            RunRecord(run_id=run_id, cook_uid="u", status="cooked", started_at=started)
         )
     assert [run.run_id for run in store.read_runs()] == ["a", "b", "c"]
     assert store.read_run("a") == store.read_runs()[0]
     assert store.read_run("nope") is store.read_run("../runs/a") is None
 
 
+def test_the_graph_is_replaced(opened):
+    repository, ref, store = opened
+    assert repository.read(ref).graph["a"] == 1
+    store.write_graph({"a": 2})
+    store.write_graph({"a": "é"})
+    assert repository.read(ref).graph == {"a": "é"}
+
+
 def test_the_lock_is_released_when_its_owner_dies(opened):
     repository, path, store = opened
+    store.unlock()
     context = multiprocessing.get_context("spawn")
     ready, release = context.Event(), context.Event()
-    process = context.Process(target=hold_lock, args=(path, ready, release))
+    database = getattr(repository, "_database", None)
+    where = (database.dsn, database.schema, LEASE) if database else None
+    process = context.Process(target=hold_lock, args=(path, ready, release, where))
     process.start()
     assert ready.wait(30)
     with pytest.raises(CookLockedError):
         store.lock()
     process.kill()
     process.join()
-    store.lock()
+    deadline = time.monotonic() + 20
+    while where:
+        try:
+            store.lock()
+            break
+        except CookLockedError:
+            assert time.monotonic() < deadline
+            time.sleep(0.1)
+    else:
+        store.lock()
     with pytest.raises(CookLockedError):
         repository.open_data(path).artifacts.lock()
     store.unlock()
@@ -147,13 +192,22 @@ MESSAGE = {
 
 
 def test_messages(opened):
-    repository, path, _ = opened
-    values = repository.open_data(path).values
+    repository, path, store = opened
+    store.unlock()
+    data = repository.open_data(path)
+    data.artifacts.lock()
+    values = data.values
     values.put_message("d1", MESSAGE)
     values.put_message("d1", MESSAGE)
     assert values.get_message("d1") == MESSAGE
     with pytest.raises(NotFoundError, match="missing"):
         values.get_message("d2")
+    data.artifacts.write_record(record())
+    data.artifacts.unlock()
+    again = repository.open_data(path).values
+    assert again.get_messages(["d1", "d1"]) == [MESSAGE, MESSAGE]
+    if not isinstance(path, Path):
+        return
     # Older databases have their messages in files.
     ParquetValueStore.put_message(values, "d2", MESSAGE)
     assert values.get_message("d2") == MESSAGE
@@ -167,7 +221,6 @@ LOOKS_LIKE_A_REFERENCE = {
 }
 
 
-@pytest.mark.parametrize("vault", [Vault(), Vault(CIPHER)], ids=["plain", "encrypted"])
 @pytest.mark.parametrize(
     ("kind", "value", "inline"),
     [
@@ -192,9 +245,16 @@ LOOKS_LIKE_A_REFERENCE = {
         ("any", None, True),
     ],
 )
-def test_values_are_the_same_after_storage(tmp_path, kind, value, inline, vault):
+def test_values_are_the_same_after_storage(opened, kind, value, inline):
+    repository, ref, store = opened
+    store.unlock()
+    data = repository.open_data(ref)
+    data.artifacts.lock()
     nested = kind.startswith("list[list")
-    store = ParquetValueStore(tmp_path, 999 if nested else 100, vault)
-    stored = encode(store, kind, value)
+    data.values.inline_limit = 999 if nested else 100
+    stored = encode(data.values, kind, value)
     assert (stored == value or nested) is inline
-    assert decode(store, kind, stored) == value
+    assert decode(data.values, kind, stored) == value
+    data.artifacts.write_record(record())
+    data.artifacts.unlock()
+    assert decode(repository.open_data(ref).values, kind, stored) == value

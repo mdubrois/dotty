@@ -10,7 +10,7 @@ from typing import Any
 
 # local imports
 from dotty.application.graph import Graph, NodeHandle, to_json_value
-from dotty.application.ports.artifact_store import CookData, CookRepository
+from dotty.application.ports.artifact_store import CookData, CookRef, CookRepository
 from dotty.application.ports.clock import Clock
 from dotty.application.registry import Registry
 from dotty.domain.errors import GraphValidationError
@@ -108,23 +108,33 @@ class CookGraph:
     def __init__(
         self,
         graph: Graph,
-        path: Path,
+        ref: CookRef,
         repository: CookRepository,
         *,
         saved: GraphSpec | None = None,
+        revision: int = 0,
+        owner: str | None = None,
     ) -> None:
         """Create the handle of a cook graph.
 
         :param graph: The graph, which has a ``cook`` object.
-        :param path: Its file.
-        :param repository: Where its file and data are.
-        :param saved: What its file is known to hold.
+        :param ref: Its file, or its uid in a database.
+        :param repository: Where it is, with its data.
+        :param saved: What the repository is known to hold.
+        :param revision: The one that was read.
+        :param owner: The one it was opened for, if any.
         """
         self.graph = graph
-        self.path = path
+        self.ref = ref
+        self.owner = owner
         self.repository = repository
-        self.data: CookData = repository.open_data(path)
+        self.data: CookData = repository.open_data(ref, revision)
         self._saved = saved
+
+    @property
+    def path(self) -> Path | None:
+        """Its file, or None if it is in a database."""
+        return self.ref if isinstance(self.ref, Path) else None
 
     @property
     def uid(self) -> str:
@@ -185,10 +195,10 @@ class CookGraph:
         self.graph.replace_spec(spec)
 
     def save(self) -> None:
-        """Write the file again, atomically, if the graph changed."""
+        """Store the graph again, atomically, if it changed. A run locks it."""
         spec = self.graph.spec
         if spec != self._saved:
-            self.repository.save(self.path, dump_graph(spec))
+            self.data.artifacts.write_graph(dump_graph(spec))
             self._saved = spec
 
 
@@ -206,12 +216,14 @@ def create_cook_graph(
     max_parallel: int,
     data_collection: DataCollection,
     zdr: bool,
+    owner: str | None = None,
 ) -> CookGraph:
-    """Duplicate a design graph and write its cook file.
+    """Duplicate a design graph and store the copy.
 
     :param spec: The design graph, already valid. It is not modified.
     :param folder: Cook folder.
     :param design_path: File of the design graph, if it has one.
+    :param owner: The only one who can open it, or None for anyone.
     """
     base = (design_path.parent if design_path else Path()).absolute()
     now = clock.now()
@@ -232,6 +244,9 @@ def create_cook_graph(
             ),
         }
     )
-    stem = design_path.stem if design_path else spec.name
-    path = repository.create(folder, stem, now, dump_graph(copy))
-    return CookGraph(Graph.from_spec(copy, registry), path, repository, saved=copy)
+    name = design_path.stem if design_path else spec.name
+    ref = repository.create(
+        dump_graph(copy), name=name, time=now, folder=folder, owner=owner
+    )
+    graph = Graph.from_spec(copy, registry)
+    return CookGraph(graph, ref, repository, saved=copy, owner=owner)

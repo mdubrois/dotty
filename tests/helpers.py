@@ -342,12 +342,18 @@ def broken_hook(context):
     raise RuntimeError("hook broke")
 
 
-def hold_lock(path, ready, release):
+def hold_lock(path, ready, release, where=None):
     """Hold the lock of a cook graph, in another process."""
     # local imports
     from dotty.adapters.outbound.cook_repository import FileCookRepository
+    from dotty.postgres import PostgresStore
 
-    store = FileCookRepository(sqlite=False, inline_limit=1)
+    if where:
+        dsn, schema, seconds = where
+        settings = PostgresStore(dsn, schema=schema, lease_seconds=seconds)
+        store = settings.repository(1)
+    else:
+        store = FileCookRepository(sqlite=False, inline_limit=1)
     store.open_data(path).artifacts.lock()
     ready.set()
     release.wait()
@@ -360,3 +366,35 @@ def insert_echo(context):
         context.insert_before(
             "text", NodeSpec(name=f"{context.node.name}_before", type="test:echo")
         )
+
+
+class FakeModel:
+    """A provider of models that answers from a list, without any network."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.requests = []
+
+    async def complete(self, request, on_text):
+        self.requests.append(request)
+        answer = self.replies.pop(0)
+        on_text(answer.text)
+        return answer
+
+    async def context_window(self, request):
+        return 100_000
+
+
+def cook_until_killed(database, uid, ready):
+    """Cook a graph of a Postgres store in another process, stuck at node b."""
+    # local imports
+    from dotty.postgres import PostgresStore
+
+    async def stop(inputs, context):
+        ready.set()
+        await asyncio.Event().wait()
+
+    dsn, schema, seconds = database
+    CONTROL["b"] = stop
+    store = PostgresStore(dsn, schema=schema, lease_seconds=seconds)
+    asyncio.run(make_engine(store=store).cook(uid))

@@ -86,7 +86,7 @@ def decode(store: ValueStore, type_name: str, stored: Json) -> Json:
             return True, store.get_value(part)
         if kind == "message":
             return True, store.get_message(part["digest"])
-        return True, [store.get_message(key) for key in part["items"]]
+        return True, store.get_messages(part["items"])
 
     if is_reference(stored) and stored["$ref"] == "messages":
         return visit("messages", stored)[1]

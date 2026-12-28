@@ -1,0 +1,27 @@
+# Changelog
+
+### Added
+
+- A Postgres store, `dotty.postgres.PostgresStore`, with `schema_sql` for the migrations
+  and the extra `dotty[postgres]`. It works through PgBouncer in transaction mode.
+- `Engine.open`, `Engine.delete_cook` and `Engine.delete_cooks`.
+- `owner` on `cook`, `start` and `prepare`, for the Postgres store.
+- `RunResult.cook_uid` and `CookGraph.ref`. A cook graph can be cooked by its uid.
+- `Engine(environment=...)` and `Engine(inference=...)`.
+- `CookChangedError`, `LeaseLostError` and `StoreError`. `Environment`,
+  `InferenceProvider`, `InferenceRequest`, `InferenceReply` and `ModelRef` are public.
+- `py.typed`.
+
+### Changed
+
+- `RunResult.cook_path`, `CookGraph.path` and the `cook_path` of `run_started` are `None`
+  when the cook graph is in a database.
+- The events of a run are sent to its followers before they are stored.
+- Inside Dotty: `CookRepository` finds cook graphs by path or uid, and
+  `ArtifactStore.write_graph` replaces `CookRepository.save`.
+
+## 0.1.0
+
+### Added
+
+- Initial release of Dotty with basic engine, cook graph handling, and file-based storage.

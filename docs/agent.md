@@ -2,14 +2,14 @@
 
 How to write a graph as JSON, and how to build, cook and inspect graphs in Python. For what
 the concepts mean and what each example looks like, read [human.md](human.md). To change
-Dotty itself, read [AGENTS.md](../AGENTS.md).
+Dotty itself, read [AGENTS.md](https://github.com/mdubrois/dotty/blob/main/AGENTS.md).
 
 The Python blocks below are cooked by the tests, in order, from the root of the repository.
 They need no API key.
 
 ## Procedure
 
-1. Start from the closest file in [examples/graphs](../examples/graphs)
+1. Start from the closest file in [examples/graphs](https://github.com/mdubrois/dotty/tree/main/examples/graphs)
    ([list](human.md#try-the-examples)).
 2. Look up the ports of the node types you need ([Find ports](#find-ports)). Do not guess
    names.
@@ -21,7 +21,7 @@ They need no API key.
 
 ## Write a graph in JSON
 
-This is [hello.json](../examples/graphs/hello.json), without its optional keys:
+This is [hello.json](https://github.com/mdubrois/dotty/blob/main/examples/graphs/hello.json), without its optional keys:
 
 ```json
 {
@@ -79,7 +79,7 @@ Unknown keys are errors. The complete format is in [graphs.md](spec/graphs.md).
 - An edge wins over a literal, and a literal over the default.
 - Types must match. `any` accepts everything, and `int` goes into `float`. A `list[str]`
   does not go into a `str`: join it first, as `notes` does in
-  [compare.json](../examples/graphs/compare.json).
+  [compare.json](https://github.com/mdubrois/dotty/blob/main/examples/graphs/compare.json).
 - An edge never crosses a level: pass values through the ports of the container.
 - No cycles. To loop, use `for-each` or `agent-loop`.
 
@@ -90,15 +90,15 @@ Port types: `str`, `int`, `float`, `bool`, `any`, `list[...]`, `dict[...]`, `mes
 
 | To | Use | Example |
 | --- | --- | --- |
-| Hold a text | `text-node` | [hello](../examples/graphs/hello.json) |
-| Join texts, or rejoin branches | `merge-texts` | [branches](../examples/graphs/branches.json) |
-| Choose a branch | `condition` | [branches](../examples/graphs/branches.json) |
-| Transform a value | `python-code` | [for-each](../examples/graphs/for-each.json) |
-| Repeat for each item | `for-each` | [for-each](../examples/graphs/for-each.json) |
-| Group nodes, or reuse a file | `graph`, `graph-file` | [nested](../examples/graphs/nested.json) |
-| Ask a model once | `inference` | [explainer](../examples/graphs/explainer.json) |
-| Let a model use tools | `mcp-list-tools`, `agent-loop` | [tools](../examples/graphs/tools.json) |
-| Continue a conversation | `agent-loop`, `messages` to `messages` | [discussion](../examples/graphs/discussion.json) |
+| Hold a text | `text-node` | [hello](https://github.com/mdubrois/dotty/blob/main/examples/graphs/hello.json) |
+| Join texts, or rejoin branches | `merge-texts` | [branches](https://github.com/mdubrois/dotty/blob/main/examples/graphs/branches.json) |
+| Choose a branch | `condition` | [branches](https://github.com/mdubrois/dotty/blob/main/examples/graphs/branches.json) |
+| Transform a value | `python-code` | [for-each](https://github.com/mdubrois/dotty/blob/main/examples/graphs/for-each.json) |
+| Repeat for each item | `for-each` | [for-each](https://github.com/mdubrois/dotty/blob/main/examples/graphs/for-each.json) |
+| Group nodes, or reuse a file | `graph`, `graph-file` | [nested](https://github.com/mdubrois/dotty/blob/main/examples/graphs/nested.json) |
+| Ask a model once | `inference` | [explainer](https://github.com/mdubrois/dotty/blob/main/examples/graphs/explainer.json) |
+| Let a model use tools | `mcp-list-tools`, `agent-loop` | [tools](https://github.com/mdubrois/dotty/blob/main/examples/graphs/tools.json) |
+| Continue a conversation | `agent-loop`, `messages` to `messages` | [discussion](https://github.com/mdubrois/dotty/blob/main/examples/graphs/discussion.json) |
 
 All are in the namespace `builtin`. The others are in
 [builtin-library.md](spec/builtin-library.md).
@@ -204,7 +204,9 @@ print(result.cook_path, result.usage.spent.total)
   with the same options.
 - Options: `inputs`, `context_options`, `cook_folder`, `max_parallel`, `target`,
   `from_node`, `recook`, `recook_downstream`, `fail_fast`, `scheduler`, `data_collection`,
-  `zdr`, `cipher`. See `Engine.start`.
+  `zdr`, `cipher`, `owner`. See `Engine.start`.
+- `Engine(environment=...)` replaces `os.environ` by any object with `get(name)`, and
+  `Engine(inference={"openrouter": fake})` replaces the models in tests.
 
 ### Resume, recook and cook a part
 
@@ -233,6 +235,39 @@ print(engine.cook_sync(result.cook_path, inputs={"name": "Alan"}).outputs)
   `cook_graph.graph.add(...)` and `cook_graph.graph.connect(...)`, then cook `cook_graph`.
 - An `unsafe` node, such as `python-code` or `http-post`, that was interrupted fails with
   `UncertainOutcomeError`. Repeat it only if that is safe, by naming it in `recook`.
+
+### Keep cooks in Postgres
+
+For servers without a lasting disk. Install `dotty[postgres]`, and put the text that
+`schema_sql()` returns in a migration: Dotty never creates its tables.
+
+```python
+import os
+
+from dotty import AesGcmCipher, Engine, load_graph
+from dotty.postgres import PostgresStore
+
+store = PostgresStore(os.environ["DATABASE_URL"], schema="dotty")
+who = {"cipher": AesGcmCipher(bytes.fromhex(os.environ["COOK_KEY"])), "owner": "user-1"}
+graph, _ = load_graph("examples/graphs/hello.json")
+result = Engine(store=store).cook_sync(graph, inputs={"name": "Ada"}, **who)
+cook_uid = result.cook_uid  # keep it: this is how to find the cook graph again
+
+# Later, on any machine: only the new node cooks.
+engine = Engine(store=store)
+cook_graph = engine.open(cook_uid, **who)
+cook_graph.graph.add("builtin:text-node", name="more", inputs={"text": "Hello"})
+print(engine.cook_sync(cook_graph).status, cook_uid)
+
+engine.delete_cook(cook_uid, owner="user-1")
+print(engine.delete_cooks(owner="user-1"), "others")
+```
+
+- `COOK_KEY` is `AesGcmCipher.new_key().hex()`, kept where the database is not.
+- `cook_path` is `None`. Cooking `result.cook_uid` directly resumes it as it is.
+- `open`, `prepare`, `delete_cook` and `delete_cooks` wait for the database: in async code,
+  call them with `asyncio.to_thread`.
+- With another owner, or none, the cook graph does not exist: `NotFoundError`.
 
 ### Follow a run
 
@@ -280,5 +315,8 @@ failed, 2 invalid graph or arguments, 130 cancelled. All options are in
 | A node is `skipped`, reason `inactive_branch` | Normal after a `condition` |
 | A node is `skipped`, reason `upstream_failed` | Read the error of the node before it |
 | `UncertainOutcomeError` | See [Resume](#resume-recook-and-cook-a-part) |
-| `CookLockedError` | Another run uses this cook graph: wait for its end |
+| `CookLockedError` | Another run uses this cook graph: wait for its end. In Postgres, after a crash, try again for up to a minute |
+| `CookChangedError` | Another machine changed this cook graph: `engine.open` it again |
+| `LeaseLostError` | Another run took over, or the cook was deleted: this one stopped |
+| `StoreError` | The database cannot be reached, or its tables are missing |
 | An answer never changes | It comes from the cache: name the node in `recook` |

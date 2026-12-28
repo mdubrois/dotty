@@ -1,6 +1,6 @@
 [project]
 name = "dotty"
-version = "0.1.0"
+version = "0.2.0"
 description = "Build and cook graphs of AI nodes."
 readme = "README.md"
 license = "MIT"
@@ -19,6 +19,7 @@ dependencies = [
 
 [project.optional-dependencies]
 server = ["fastapi", "uvicorn"]
+postgres = ["psycopg[binary]>=3.3"]
 
 [project.scripts]
 dotty = "dotty.adapters.inbound.cli:main"
@@ -34,6 +35,9 @@ dev = [
     "ruff",
     "black",
     "import-linter",
+]
+docs = [
+    "mkdocs-material>=9.8.3",
 ]
 
 [build-system]
@@ -85,6 +89,7 @@ convention = "pep257"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "D", "ANN", "B015"]
+"tests/integration/test_postgres.py" = ["S105", "S106", "S608"]
 "examples/**" = ["B015"]
 
 [tool.importlinter]
