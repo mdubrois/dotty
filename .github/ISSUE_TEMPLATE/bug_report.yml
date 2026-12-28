@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in Dotty does not work as expected
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Remove API keys, passwords and other secrets from graphs, logs and cook
+        records before you paste them.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you did, and what Dotty did.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The command or Python code, as small as possible.
+      placeholder: uv run dotty cook graph.json --input name=Ada
+    validations:
+      required: true
+  - type: textarea
+    id: graph
+    attributes:
+      label: Graph
+      description: The graph JSON, if one is needed to reproduce the bug.
+      render: json
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message and logs
+      render: shell
+  - type: dropdown
+    id: interface
+    attributes:
+      label: How do you use Dotty?
+      options:
+        - CLI
+        - Python API
+        - HTTP API or web page
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Dotty version
+      description: A release number or a commit hash.
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and Python version
+      placeholder: macOS 26, Python 3.14.0
+    validations:
+      required: true
