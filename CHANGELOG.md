@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.2.0
+
 ### Added
 
 - A Postgres store, `dotty.postgres.PostgresStore`, with `schema_sql` for the migrations
