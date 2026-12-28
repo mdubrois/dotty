@@ -50,7 +50,8 @@ deliberate: never share or copy a cache between cook graphs.
 
 Only one run at a time may use a cook graph. Hold an operating-system lock on a file
 in its data folder, which is released if the process dies, and raise
-`CookLockedError` when it is taken.
+`CookLockedError` when it is taken. In Postgres, the lock is a
+[lease](storage-and-events.md#postgres).
 
 ## Orchestration
 

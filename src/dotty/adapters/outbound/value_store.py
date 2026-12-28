@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import shutil
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +43,28 @@ def _table(type_name: str, value: Json) -> tuple[pa.Table, int]:
             pass  # Too large an integer, or a lone surrogate: use JSON.
     texts = [json.dumps(row) for row in rows]
     return pa.table({"json": pa.array(texts, pa.string())}), len(rows)
+
+
+def pack(type_name: str, value: Json) -> tuple[bytes, int]:
+    """Return a value as a Parquet file, and its number of elements."""
+    table, count = _table(type_name, value)
+    table = table.replace_schema_metadata(
+        {"list": json.dumps(isinstance(value, list) and type_name != "vector")}
+    )
+    buffer = io.BytesIO()
+    pq.write_table(table, buffer)
+    return buffer.getvalue(), count
+
+
+def unpack(data: bytes) -> Json:
+    """Return the value that ``pack`` was given."""
+    table = pq.read_table(io.BytesIO(data))
+    if "json" in table.column_names:
+        rows = [json.loads(text) for text in table["json"].to_pylist()]
+    else:
+        rows = table["value"].to_pylist()
+    metadata = table.schema.metadata or {}
+    return rows if json.loads(metadata[b"list"]) else rows[0]
 
 
 class ParquetValueStore:
@@ -86,15 +109,13 @@ class ParquetValueStore:
             )
         return message
 
+    def get_messages(self, digests: Sequence[str]) -> list[dict[str, Any]]:
+        """Return several messages, in the same order."""
+        return [self.get_message(digest) for digest in digests]
+
     def put_value(self, type_name: str, value: Json) -> dict[str, Any]:
         """Store a value in a Parquet file and return its reference."""
-        table, count = _table(type_name, value)
-        table = table.replace_schema_metadata(
-            {"list": json.dumps(isinstance(value, list) and type_name != "vector")}
-        )
-        buffer = io.BytesIO()
-        pq.write_table(table, buffer)
-        data = buffer.getvalue()
+        data, count = pack(type_name, value)
         key = digest_bytes(data)
         relative = f"values/{self._vault.name(key)}.parquet"
         path = self._folder / relative
@@ -112,14 +133,7 @@ class ParquetValueStore:
         path = self._folder / relative
         if not path.exists():
             raise NotFoundError(f"{path} is missing. Recook the node that wrote it.")
-        data = self._vault.open(path.read_bytes(), relative)
-        table = pq.read_table(io.BytesIO(data))
-        if "json" in table.column_names:
-            rows = [json.loads(text) for text in table["json"].to_pylist()]
-        else:
-            rows = table["value"].to_pylist()
-        metadata = table.schema.metadata or {}
-        return rows if json.loads(metadata[b"list"]) else rows[0]
+        return unpack(self._vault.open(path.read_bytes(), relative))
 
     def scratch_folder(self, cook_id: str) -> Path:
         """Return the folder for the files of one cook, not created yet."""

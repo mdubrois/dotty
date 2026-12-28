@@ -4,6 +4,7 @@ from __future__ import annotations
 
 # system imports
 import asyncio
+import contextlib
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
@@ -30,7 +31,7 @@ from dotty.application.validation import adapter_of
 from dotty.application.value_codec import encode
 from dotty.domain.cook_key import digest
 from dotty.domain.dynamic_variables import is_secret_name, substitute
-from dotty.domain.errors import NodeCookError, NotStartedError
+from dotty.domain.errors import LeaseLostError, NodeCookError, NotStartedError
 from dotty.domain.events import CookRecord, NodeState, Timing
 from dotty.domain.identity import new_uid
 from dotty.domain.messages import Json
@@ -195,11 +196,13 @@ class LeafCook:
                 return LeafResult("idle", insertion=self.insertion)
             return await self._store_result(outcome, error)
         except asyncio.CancelledError:
-            await asyncio.shield(
-                asyncio.to_thread(
-                    self._write, None, "cancelled", "Cancelled.", self.timing()
+            # If the lock is lost, the run says so itself.
+            with contextlib.suppress(LeaseLostError):
+                await asyncio.shield(
+                    asyncio.to_thread(
+                        self._write, None, "cancelled", "Cancelled.", self.timing()
+                    )
                 )
-            )
             raise
         finally:
             await asyncio.shield(

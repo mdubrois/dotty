@@ -6,10 +6,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import logging
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeAlias
+from uuid import UUID
 
 # third-party imports
 from pydantic import ValidationError
@@ -20,7 +20,12 @@ from dotty.application.graph import Graph, to_json_value
 from dotty.application.graph_files import GraphFiles, load_spec
 from dotty.application.past_runs import CookSummary, PastRun
 from dotty.application.ports.adapters import Adapters
-from dotty.application.ports.artifact_store import CookRepository
+from dotty.application.ports.artifact_store import (
+    ArtifactStore,
+    CookRef,
+    CookRepository,
+    no_cook,
+)
 from dotty.application.ports.cipher import Cipher
 from dotty.application.registry import Registry
 from dotty.application.run import Run, RunRequest
@@ -42,7 +47,8 @@ from dotty.domain.errors import (
 from dotty.domain.identity import is_uid
 from dotty.domain.models import CookInfo, GraphSpec, strip_generated
 
-_logger = logging.getLogger(__name__)
+Source: TypeAlias = Graph | CookGraph | str | Path | UUID
+"""A graph, the path of its file, or the uid of a cook graph."""
 DEFAULT_COOK_FOLDER = "./.dotty/cooks"
 COOK_FOLDER_VARIABLE = "DOTTY_COOK_FOLDER"
 GRAPHS_VARIABLE = "DOTTY_GRAPHS_DIR"
@@ -82,60 +88,75 @@ class RunService:
     def graph_files(self) -> GraphFiles:
         """What reads the files named by ``graph-file`` nodes."""
         root = self.adapters.environment.get(GRAPHS_VARIABLE) or "."
-        return GraphFiles(self.adapters.repository.read, root)
+        read = self.adapters.repository.read
+        return GraphFiles(lambda path: read(path).graph, root)
 
     def _repository(self, cipher: Cipher | None) -> CookRepository:
         repository = self.adapters.repository
         return repository.with_cipher(cipher) if cipher else repository
 
-    def open(self, path: Path, cipher: Cipher | None = None) -> CookGraph | GraphSpec:
-        """Read a design file or a cook file.
+    def _ref(self, source: str | Path | UUID, repository: CookRepository) -> CookRef:
+        """Return where a graph is, given by path or by uid."""
+        if isinstance(source, UUID) or (isinstance(source, str) and is_uid(source)):
+            return repository.find(str(source), self.cook_folder())
+        return Path(source)
 
-        :param path: The file.
-        :param cipher: The one that the cook file was written with, if any.
+    def open(
+        self,
+        source: str | Path | UUID,
+        cipher: Cipher | None = None,
+        owner: str | None = None,
+    ) -> CookGraph | GraphSpec:
+        """Read a design file or a cook graph.
+
+        :param source: The file, or the uid of a cook graph.
+        :param cipher: The one that the cook graph was written with, if any.
+        :param owner: The one that the cook graph was made for, if any.
+        :raises NotFoundError: If it does not exist, or has another owner.
         :raises GraphValidationError: If the graph is invalid.
         :raises EncryptionError: If the cipher is missing or wrong.
         """
         repository = self._repository(cipher)
+        ref = self._ref(source, repository)
+        path = ref if isinstance(ref, Path) else None
+        # The owner of a new cook is not that of the design file it comes from.
+        stored = repository.read(ref, owner=None if path else owner)
         spec, _ = load_spec(
-            repository.read(path), self.registry, files=self.graph_files, path=path
+            stored.graph, self.registry, files=self.graph_files, path=path
         )
         if spec.cook is None:
             return spec
+        if path is not None and owner is not None:
+            raise DottyError(f"{path} is a cook file, and files have no owner.")
         graph = Graph.from_spec(spec, self.registry)
-        return CookGraph(graph, path, repository)
+        return CookGraph(graph, ref, repository, revision=stored.revision, owner=owner)
 
-    def _cooks(self) -> Iterator[tuple[Path, dict[str, Any]]]:
-        """Yield the cook files of the cook folder, with their JSON object."""
-        for path in self.adapters.repository.list_files(self.cook_folder()):
-            try:
-                data = self.adapters.repository.read(path)
-            except EncryptionError:
-                _logger.warning("Ignoring %s: it is encrypted", path)
-                continue
-            except DottyError:
-                _logger.warning("Ignoring %s: not a graph file", path)
-                continue
-            if data.get("uid") and isinstance(data.get("cook"), dict):
-                yield path, data
-
-    def find_cook(self, uid: str) -> Path:
-        """Return the cook file whose graph has a uid.
+    def find_cook(self, uid: str) -> CookRef:
+        """Return where the cook graph with a uid is.
 
         :raises NotFoundError: If there is none in the cook folder.
         """
-        for path, data in self._cooks():
-            if data["uid"] == uid:
-                return path
-        raise NotFoundError(f"There is no cook graph {uid!r}.")
+        return self.adapters.repository.find(uid, self.cook_folder())
 
-    def _summary(self, path: Path, data: dict[str, Any]) -> CookSummary:
+    def delete_cook(self, source: str | Path | UUID, owner: str | None = None) -> None:
+        """Delete a cook graph and all its data. A run that uses it stops.
+
+        :raises NotFoundError: If it does not exist, or has another owner.
+        """
+        repository = self.adapters.repository
+        repository.delete(self._ref(source, repository), owner=owner)
+
+    def delete_cooks(self, owner: str) -> int:
+        """Delete every cook graph of an owner, and return how many there were."""
+        return self.adapters.repository.delete_all(owner=owner)
+
+    def _summary(self, ref: CookRef, data: dict[str, Any]) -> CookSummary:
         """Describe a cook graph and its last run."""
         found = CookSummary(
             cook_uid=data["uid"],
             name=str(data.get("name", "")),
-            file=path.name,
-            path=str(path.absolute()),
+            file=ref.name if isinstance(ref, Path) else None,
+            path=str(ref.absolute()) if isinstance(ref, Path) else None,
             created_at=str(data["cook"].get("created_at", "")),
         )
         cooking = (run for run in list(self.runs.values()) if not run.done)
@@ -144,7 +165,7 @@ class RunService:
             None,
         )
         if last is None:
-            runs = self.adapters.repository.open_data(path).artifacts.read_runs()
+            runs = self.adapters.repository.open_data(ref).artifacts.read_runs()
             last = runs[-1] if runs else None
         if last is None:
             return found
@@ -159,7 +180,7 @@ class RunService:
     def list_cooks(self) -> list[CookSummary]:
         """Return the newest cook graphs of the cook folder, the newest first."""
         cooks = sorted(
-            self._cooks(),
+            self.adapters.repository.list_cooks(self.cook_folder()),
             key=lambda item: str(item[1]["cook"].get("created_at", "")),
             reverse=True,
         )
@@ -170,28 +191,24 @@ class RunService:
 
         :raises NotFoundError: If there is none with this uid.
         """
-        path = self.find_cook(uid)
-        return self._summary(path, self.adapters.repository.read(path))
+        ref = self.find_cook(uid)
+        return self._summary(ref, self.adapters.repository.read(ref).graph)
 
     def prepare(
-        self,
-        source: Graph | CookGraph | str | Path,
-        request: RunRequest,
-        *,
-        to_run: bool = False,
+        self, source: Source, request: RunRequest, *, to_run: bool = False
     ) -> CookGraph:
         """Return the cook graph to use, creating it for a design graph.
 
         Arguments that are given replace those of an existing cook graph.
 
-        :param source: A graph, a path or a cook graph.
+        :param source: A graph, a path, a cook graph or its uid.
         :param request: What was asked.
         :param to_run: Whether it is cooked now, so that nothing may miss.
         :raises GraphValidationError: If the graph or an input is invalid.
         :raises CookLockedError: If a run is using the cook graph.
         """
         design_path = Path(source) if isinstance(source, str | Path) else None
-        opened = self._opened(source, request.cipher)
+        opened = self._opened(source, request)
         existing = opened if isinstance(opened, CookGraph) else None
         if existing is not None:
             spec = existing.spec.with_body(strip_generated(existing.spec.body))
@@ -221,32 +238,33 @@ class RunService:
             clock=self.adapters.clock,
             folder=self.cook_folder(request.cook_folder),
             design_path=design_path,
+            owner=request.owner,
             **settings,
         )
 
-    def _opened(
-        self, source: Graph | CookGraph | str | Path, cipher: Cipher | None
-    ) -> CookGraph | GraphSpec:
+    def _opened(self, source: Source, request: RunRequest) -> CookGraph | GraphSpec:
         """Return what a source holds, checking that it can be used."""
         opened: CookGraph | GraphSpec
-        if isinstance(source, str | Path):
-            opened = self.open(Path(source), cipher)
+        if isinstance(source, str | Path | UUID):
+            opened = self.open(source, request.cipher, request.owner)
         elif isinstance(source, Graph):
             opened = source.spec
             if opened.cook is not None:
                 raise GraphValidationError(
-                    ["graph: pass the cook graph itself, or its path"]
+                    ["graph: pass the cook graph itself, its path or its uid"]
                 )
         else:
             opened = source
-            if cipher is not None and not source.repository.encrypted:
+            if request.owner not in (None, source.owner):
+                raise no_cook(source.ref)
+            if request.cipher is not None and not source.repository.encrypted:
                 raise EncryptionError(
-                    f"{source.path} was prepared without a cipher. Give the cipher "
+                    f"{source.ref} was prepared without a cipher. Give the cipher "
                     "to prepare()."
                 )
         if isinstance(opened, CookGraph) and opened.graph.locked:
             raise CookLockedError(
-                f"A run is already cooking {opened.path}. Wait for it, or cancel it."
+                f"A run is already cooking {opened.ref}. Wait for it, or cancel it."
             )
         return opened
 
@@ -332,9 +350,7 @@ class RunService:
             raise GraphValidationError(errors)
         return given
 
-    async def start(
-        self, source: Graph | CookGraph | str | Path, request: RunRequest | None = None
-    ) -> Run:
+    async def start(self, source: Source, request: RunRequest | None = None) -> Run:
         """Start a run.
 
         :param source: A design graph is duplicated first; a cook graph is
@@ -346,11 +362,11 @@ class RunService:
         request = request or RunRequest()
         cook_graph = await asyncio.to_thread(self.prepare, source, request, to_run=True)
         store = cook_graph.data.artifacts
-        await asyncio.to_thread(store.lock)
+        lost = await self._lock(store)
         try:
             await asyncio.to_thread(cook_graph.save)
             previous = await asyncio.to_thread(store.read_runs)
-            run = Run(cook_graph, request, self.adapters, self.registry, previous)
+            run = Run(cook_graph, request, self.adapters, self.registry, previous, lost)
         except BaseException:
             await asyncio.to_thread(store.unlock)
             raise
@@ -364,6 +380,22 @@ class RunService:
         }
         run.start(self._forget_finished)
         return run
+
+    async def _lock(self, store: ArtifactStore) -> asyncio.Event:
+        """Take the lock of a cook graph, and return what tells that it is lost."""
+        loop, lost = asyncio.get_running_loop(), asyncio.Event()
+        locking = asyncio.create_task(
+            asyncio.to_thread(store.lock, lambda: loop.call_soon_threadsafe(lost.set))
+        )
+        try:
+            await asyncio.shield(locking)
+        except asyncio.CancelledError:
+            # The thread goes on: a lock that nobody knows of would stay.
+            await asyncio.wait([locking])
+            if locking.exception() is None:
+                await asyncio.to_thread(store.unlock)
+            raise
+        return lost
 
     def _forget_finished(self) -> None:
         finished = [run_id for run_id, run in self.runs.items() if run.done]
@@ -396,10 +428,11 @@ class RunService:
 
     def _read_past(self, run_id: str) -> PastRun:
         # The id is a part of the name of a file.
-        for path, _ in self._cooks() if is_uid(run_id) else ():
-            store = self.adapters.repository.open_data(path).artifacts
-            record = store.read_run(run_id)
-            opened = self.open(path) if record else None
+        repository = self.adapters.repository
+        cooks = repository.list_cooks(self.cook_folder()) if is_uid(run_id) else ()
+        for ref, _ in cooks:
+            record = repository.open_data(ref).artifacts.read_run(run_id)
+            opened = self.open(ref) if record else None
             if record is not None and isinstance(opened, CookGraph):
                 return PastRun(opened, record)
         raise NotFoundError(f"There is no run {run_id!r} in the cook folder.")

@@ -204,7 +204,9 @@ print(result.cook_path, result.usage.spent.total)
   with the same options.
 - Options: `inputs`, `context_options`, `cook_folder`, `max_parallel`, `target`,
   `from_node`, `recook`, `recook_downstream`, `fail_fast`, `scheduler`, `data_collection`,
-  `zdr`, `cipher`. See `Engine.start`.
+  `zdr`, `cipher`, `owner`. See `Engine.start`.
+- `Engine(environment=...)` replaces `os.environ` by any object with `get(name)`, and
+  `Engine(inference={"openrouter": fake})` replaces the models in tests.
 
 ### Resume, recook and cook a part
 
@@ -233,6 +235,39 @@ print(engine.cook_sync(result.cook_path, inputs={"name": "Alan"}).outputs)
   `cook_graph.graph.add(...)` and `cook_graph.graph.connect(...)`, then cook `cook_graph`.
 - An `unsafe` node, such as `python-code` or `http-post`, that was interrupted fails with
   `UncertainOutcomeError`. Repeat it only if that is safe, by naming it in `recook`.
+
+### Keep cooks in Postgres
+
+For servers without a lasting disk. Install `dotty[postgres]`, and put the text that
+`schema_sql()` returns in a migration: Dotty never creates its tables.
+
+```python
+import os
+
+from dotty import AesGcmCipher, Engine, load_graph
+from dotty.postgres import PostgresStore
+
+store = PostgresStore(os.environ["DATABASE_URL"], schema="dotty")
+who = {"cipher": AesGcmCipher(bytes.fromhex(os.environ["COOK_KEY"])), "owner": "user-1"}
+graph, _ = load_graph("examples/graphs/hello.json")
+result = Engine(store=store).cook_sync(graph, inputs={"name": "Ada"}, **who)
+cook_uid = result.cook_uid  # keep it: this is how to find the cook graph again
+
+# Later, on any machine: only the new node cooks.
+engine = Engine(store=store)
+cook_graph = engine.open(cook_uid, **who)
+cook_graph.graph.add("builtin:text-node", name="more", inputs={"text": "Hello"})
+print(engine.cook_sync(cook_graph).status, cook_uid)
+
+engine.delete_cook(cook_uid, owner="user-1")
+print(engine.delete_cooks(owner="user-1"), "others")
+```
+
+- `COOK_KEY` is `AesGcmCipher.new_key().hex()`, kept where the database is not.
+- `cook_path` is `None`. Cooking `result.cook_uid` directly resumes it as it is.
+- `open`, `prepare`, `delete_cook` and `delete_cooks` wait for the database: in async code,
+  call them with `asyncio.to_thread`.
+- With another owner, or none, the cook graph does not exist: `NotFoundError`.
 
 ### Follow a run
 
@@ -280,5 +315,8 @@ failed, 2 invalid graph or arguments, 130 cancelled. All options are in
 | A node is `skipped`, reason `inactive_branch` | Normal after a `condition` |
 | A node is `skipped`, reason `upstream_failed` | Read the error of the node before it |
 | `UncertainOutcomeError` | See [Resume](#resume-recook-and-cook-a-part) |
-| `CookLockedError` | Another run uses this cook graph: wait for its end |
+| `CookLockedError` | Another run uses this cook graph: wait for its end. In Postgres, after a crash, try again for up to a minute |
+| `CookChangedError` | Another machine changed this cook graph: `engine.open` it again |
+| `LeaseLostError` | Another run took over, or the cook was deleted: this one stopped |
+| `StoreError` | The database cannot be reached, or its tables are missing |
 | An answer never changes | It comes from the cache: name the node in `recook` |

@@ -22,8 +22,10 @@ from dotty.adapters.outbound.system_clock import SystemClock
 from dotty.adapters.outbound.token_counter import LengthTokenCounter
 from dotty.adapters.outbound.value_store import DEFAULT_INLINE_LIMIT
 from dotty.application.ports.adapters import Adapters
+from dotty.application.ports.artifact_store import CookRepository, StoreSettings
 from dotty.application.ports.clock import Clock
 from dotty.application.ports.environment import Environment
+from dotty.application.ports.inference_provider import InferenceProvider
 from dotty.application.ports.tool_client import ToolClient
 from dotty.application.registry import Registry
 from dotty.application.run_service import RunService
@@ -65,9 +67,12 @@ def _cached_registry(folders: tuple[str, ...], where: str) -> Registry:
     return make_registry(folders)
 
 
-def default_registry() -> Registry:
-    """Return the registry of the libraries listed in the environment."""
-    return _cached_registry(library_path(OsEnvironment()), os.getcwd())
+def default_registry(environment: Environment | None = None) -> Registry:
+    """Return the registry of the libraries listed in the environment.
+
+    :param environment: Replaces ``os.environ``.
+    """
+    return _cached_registry(library_path(environment or OsEnvironment()), os.getcwd())
 
 
 def _inline_limit(environment: Environment) -> int:
@@ -81,36 +86,45 @@ def _inline_limit(environment: Environment) -> int:
     return int(text)
 
 
+def _repository(store: str | StoreSettings, inline_limit: int) -> CookRepository:
+    if not isinstance(store, str):
+        return store.repository(inline_limit)
+    if store not in STORES:
+        raise DottyError(
+            f"Unknown store {store!r}. Use one of {', '.join(STORES)}, or a "
+            "PostgresStore."
+        )
+    return FileCookRepository(sqlite=store == "sqlite", inline_limit=inline_limit)
+
+
 def make_run_service(
     registry: Registry,
     *,
-    store: str = "sqlite",
+    store: str | StoreSettings = "sqlite",
     clock: Clock | None = None,
     environment: Environment | None = None,
     tool_client: Callable[[], ToolClient] | None = None,
+    inference: Mapping[str, InferenceProvider] | None = None,
 ) -> RunService:
     """Return a run service with its adapters.
 
     :param registry: Known node types.
-    :param store: ``sqlite`` or ``filesystem``, for new cook graphs.
+    :param store: ``sqlite`` or ``filesystem``, for new cook graphs, or another store.
     :param clock: Replaces the system clock, in tests.
-    :param environment: Replaces ``os.environ``, in tests.
+    :param environment: Replaces ``os.environ``.
     :param tool_client: Replaces how tools are reached, in tests.
+    :param inference: Replaces model providers, by name.
     :raises DottyError: If a setting is invalid.
     """
-    if store not in STORES:
-        raise DottyError(f"Unknown store {store!r}. Use one of {', '.join(STORES)}.")
     clock = clock or SystemClock()
     environment = environment or OsEnvironment()
     tokens = LengthTokenCounter()
     openrouter = OpenRouter(clock, tokens)
     adapters = Adapters(
-        repository=FileCookRepository(
-            sqlite=store == "sqlite", inline_limit=_inline_limit(environment)
-        ),
+        repository=_repository(store, _inline_limit(environment)),
         clock=clock,
         environment=environment,
-        inference={"openrouter": openrouter},
+        inference={"openrouter": openrouter, **(inference or {})},
         embeddings={"openrouter": openrouter},
         tokens=tokens,
         schedulers={

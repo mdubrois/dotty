@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
 from pathlib import Path
 from typing import Any
@@ -17,7 +17,7 @@ from typing import Any
 # local imports
 from dotty.adapters.outbound.files import FileLock
 from dotty.adapters.outbound.value_store import ParquetValueStore
-from dotty.adapters.outbound.vault import Vault
+from dotty.adapters.outbound.vault import COOK_FILE, Vault
 from dotty.domain.events import CookRecord, Event, RunRecord, parse_event
 
 DATABASE = "data.sqlite"
@@ -43,12 +43,16 @@ class SqliteArtifactStore:
     cook graphs keeps no file open.
     """
 
-    def __init__(self, folder: Path, vault: Vault) -> None:
+    event_interval = 0.0
+
+    def __init__(self, cook_file: Path, vault: Vault) -> None:
         """Create the database if needed.
 
-        :param folder: Data folder of the cook graph.
+        :param cook_file: File of the cook graph. Its data folder is beside it.
         :param vault: Encrypts what the database holds, or not.
         """
+        self._cook_file = cook_file
+        folder = cook_file.with_suffix("")
         self._path = folder / DATABASE
         self._vault = vault
         self._lock = FileLock(folder / "lock")
@@ -65,8 +69,10 @@ class SqliteArtifactStore:
         connection.execute("PRAGMA synchronous=FULL")
         return connection
 
-    def lock(self) -> None:
+    def lock(self, on_lost: Callable[[], None] | None = None) -> None:
         """Take the lock of the cook graph, and keep the database open.
+
+        The system never takes it back.
 
         :raises CookLockedError: If another run holds it.
         """
@@ -85,6 +91,10 @@ class SqliteArtifactStore:
             if connection is not None:
                 connection.close()
         self._lock.unlock()
+
+    def write_graph(self, graph: dict[str, Any]) -> None:
+        """Replace the cook file atomically."""
+        self._vault.write_json(self._cook_file, graph, COOK_FILE)
 
     @contextmanager
     def _database(self) -> Iterator[sqlite3.Connection]:

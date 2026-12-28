@@ -59,6 +59,18 @@ class CookLockedError(DottyError):
     """Another run is using the cook graph."""
 
 
+class LeaseLostError(CookLockedError):
+    """Another run took the cook graph over, or it was deleted."""
+
+
+class CookChangedError(DottyError):
+    """The cook graph was changed elsewhere since it was read."""
+
+
+class StoreError(DottyError):
+    """The database of the cook graphs failed. Never quotes what was sent."""
+
+
 class EncryptionError(DottyError):
     """Cook data cannot be encrypted, or cannot be decrypted."""
 

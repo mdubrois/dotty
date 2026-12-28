@@ -16,20 +16,25 @@ if TYPE_CHECKING:
     from dotty.api import Engine, Graph, load_graph, save_graph
     from dotty.application.cook_graph import CookGraph
     from dotty.application.ports.cipher import Cipher
+    from dotty.application.ports.environment import Environment
+    from dotty.application.ports.inference_provider import InferenceProvider
     from dotty.application.run import Run, RunResult
     from dotty.domain.errors import (
         ConformError,
         ContextOverflowError,
+        CookChangedError,
         CookLockedError,
         DottyError,
         EdgeError,
         EncryptionError,
         GraphLockedError,
         GraphValidationError,
+        LeaseLostError,
         NodeCookError,
         NotFoundError,
         SchedulerNotAvailableError,
         SerializationError,
+        StoreError,
         UncertainOutcomeError,
     )
     from dotty.domain.messages import (
@@ -61,6 +66,7 @@ if TYPE_CHECKING:
         register_node,
     )
     from dotty.domain.port_types import Vector, register_port_type
+    from dotty.domain.services import InferenceReply, InferenceRequest, ModelRef
     from dotty.domain.usage import TokenUsage
     from dotty.domain.versioning import (
         ConformNode,
@@ -70,6 +76,9 @@ if TYPE_CHECKING:
     )
 
 _MODULES = {
+    "domain.services": ("InferenceReply", "InferenceRequest", "ModelRef"),
+    "application.ports.inference_provider": ("InferenceProvider",),
+    "application.ports.environment": ("Environment",),
     "adapters.outbound.aes_cipher": ("AesGcmCipher",),
     "api": ("Engine", "Graph", "load_graph", "save_graph"),
     "application.cook_graph": ("CookGraph",),
@@ -77,6 +86,9 @@ _MODULES = {
     "application.run": ("Run", "RunResult"),
     "domain.errors": (
         "ConformError",
+        "CookChangedError",
+        "LeaseLostError",
+        "StoreError",
         "ContextOverflowError",
         "CookLockedError",
         "EdgeError",
@@ -137,6 +149,7 @@ __all__ = [
     "ConformReport",
     "ContainerNode",
     "ContextOverflowError",
+    "CookChangedError",
     "CookContext",
     "CookGraph",
     "CookLockedError",
@@ -146,6 +159,7 @@ __all__ = [
     "EdgeSpec",
     "EncryptionError",
     "Engine",
+    "Environment",
     "ExecutionSpec",
     "GeneratorResult",
     "Graph",
@@ -155,9 +169,14 @@ __all__ = [
     "GraphSpec",
     "GraphValidationError",
     "HookContext",
+    "InferenceProvider",
+    "InferenceReply",
+    "InferenceRequest",
     "InferenceResponse",
     "IterativeComposite",
+    "LeaseLostError",
     "Message",
+    "ModelRef",
     "Node",
     "NodeCookError",
     "NodeDefinition",
@@ -168,6 +187,7 @@ __all__ = [
     "RunResult",
     "SchedulerNotAvailableError",
     "SerializationError",
+    "StoreError",
     "TokenUsage",
     "ToolCall",
     "ToolResult",
