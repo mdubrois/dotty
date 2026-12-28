@@ -29,7 +29,7 @@ class _Spec(BaseModel):
 
 
 class PortSpec(_Spec):
-    """A port of a graph, or of a node type in another language.
+    """A port of a graph.
 
     ``label`` is its name for people. Without one, it comes from the name.
     """

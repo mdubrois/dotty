@@ -38,7 +38,7 @@ class CodeLocation:
 
 @dataclass(frozen=True)
 class NodeType:
-    """A registered node type, in Python or in another language."""
+    """A registered node type."""
 
     type_id: str
     definition: NodeDefinition
@@ -47,7 +47,6 @@ class NodeType:
     runtime: str
     cls: type[Node] | None = None
     location: CodeLocation | None = None
-    entrypoint: Path | None = None
     source: str = ""
     source_digest: str | None = None
     _ports: dict[str, Ports] = field(default_factory=dict, compare=False)

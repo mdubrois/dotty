@@ -23,8 +23,8 @@ The scheduler says where the code of leaf nodes runs.
   call goes to the engine over the protocol below. So all nodes share the same MCP
   connections, and a stateful MCP server works the same with both schedulers.
 - Secrets go through stdin, never through arguments.
-- With `in-process`, a node in another language, or with a different Python
-  interpreter, still starts that program, because it cannot run inside the engine.
+- With `in-process`, the code written in a node, and a node with a different Python
+  interpreter, still start a process, because they cannot run inside the engine.
   Everything else stays in one process.
 - The orchestrator, containers, hooks and the artifact store always run in the
   engine's process, whatever the scheduler.
@@ -37,7 +37,7 @@ An encrypted cook accepts only `in-process`
 
 ## Execution environment
 
-`NodeDefinition` fixes the `runtime` and `entrypoint`. `execution`, on a graph or
+`NodeDefinition` fixes the `runtime`. `execution`, on a graph or
 node, configures it:
 
 | Field | Meaning |
@@ -54,10 +54,6 @@ node, configures it:
 | `host` | Python code, always with the engine's own interpreter. All built-in leaf nodes use this |
 | `python` | Python code, with `<interpreter> -m dotty.runner` if a different interpreter is set |
 | `code` | The code written in the node: `<python> -P runner/code_node.py`, with the `python` interpreter if set. It only needs Python 3.14, not `dotty` |
-| `ruby` | `<ruby> <entrypoint>` |
-| `go` | `<go> run <entrypoint>` |
-| `rust` | `<cargo> run --quiet --release --manifest-path <entrypoint>` |
-| `file` | The executable file itself |
 
 - A child inherits its parent graph's `execution`. `env` and `interpreters` merge
   key by key and the child wins; other fields are replaced when set.
@@ -74,12 +70,12 @@ node, configures it:
 
 ## Child-process protocol
 
-The same for every language: one JSON object per line. A program in another language
-gets one `cook` line, then stdin is closed, and it exits after its result. A Python
-worker keeps stdin open and handles one `cook` after another.
+One JSON object per line. A Python worker keeps stdin open and handles one `cook`
+after another. The runner of the code written in a node gets one `cook` line, then stdin
+is closed, and it exits after its result.
 
 ```text
-stdin   {"protocol": 1, "type": "cook", "node_type": "my_library:word-count",
+stdin   {"protocol": 1, "type": "cook", "node_type": "my_library:shout",
          "inputs": {...}, "output_dir": "...", "context_options": {...},
          "node_uid": "...", "node_path": "...", "run_id": "..."}
 stdout  {"type": "log", "level": "info", "message": "..."}
@@ -100,6 +96,5 @@ For a Python worker the `cook` line also has `code` (where its class is), `paren
 may have `inactive_outputs` and `patch`.
 
 `$file` names a JSON file. A large value (see [storage-and-events.md](storage-and-events.md)) is sent as
-`{"$file": "<path>"}` to Python workers, and to other programs whose type declares
-`accepts_files`. Other programs receive it inline. A result may contain `$file` only
-for a file inside `output_dir`; reject any other path.
+`{"$file": "<path>"}` to Python workers. The code written in a node receives it inline.
+A result may contain `$file` only for a file inside `output_dir`; reject any other path.

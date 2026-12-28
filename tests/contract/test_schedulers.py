@@ -3,7 +3,6 @@
 # system imports
 import asyncio
 import os
-import shutil
 from pathlib import Path
 
 # third-party imports
@@ -15,6 +14,7 @@ from helpers import FakeEnvironment, all_text, events_of, make_engine
 
 LIBRARY = Path(__file__).parents[1] / "fixtures" / "my_library"
 TOKEN = "probe-secret-token"  # noqa: S105
+FAKE = Path(__file__).parents[1] / "fixtures" / "fake_interpreter.py"
 
 
 @pytest.fixture(params=["in-process", "out-of-process"])
@@ -155,47 +155,47 @@ async def test_the_scheduler_is_not_in_the_cook_key(engine, folder, scheduler):
     assert same is (scheduler == "in-process")
 
 
-def count(engine, text, type="word-count"):
-    graph = Graph("c", "Count.", "0.1.0", registry=engine.registry)
-    graph.add_output("count", int)
-    node = graph.add(f"my_library:{type}", name="n", inputs={"text": text})
-    node.outputs.count > graph.outputs.count
+def shout(engine, text):
+    graph = Graph("s", "Shout.", "0.1.0", registry=engine.registry)
+    graph.add_output("text", str)
+    node = graph.add(
+        "my_library:shout",
+        name="n",
+        inputs={"text": text},
+        execution={"interpreters": {"python": str(FAKE)}},
+    )
+    node.outputs.text > graph.outputs.text
     return graph
 
 
-@pytest.mark.parametrize(("text", "expected"), [("a b c", 3), ("file", 42), ("", 0)])
-async def test_programs(engine, folder, scheduler, text, expected):
+@pytest.mark.parametrize(
+    ("text", "expected"), [("a b c", "A B C"), ("file", "42"), ("", "")]
+)
+async def test_protocol(engine, folder, scheduler, text, expected):
     run = await engine.start(
-        count(engine, text), scheduler=scheduler, cook_folder=folder
+        shout(engine, text), scheduler=scheduler, cook_folder=folder
     )
     result = await run.result()
-    assert result.outputs == {"count": expected}, result.errors
+    assert result.outputs == {"text": expected}, result.errors
     logs = [e.message for e in await events_of(run) if e.type == "node_log"]
     assert set(logs) == {"not json", "counting", "on stderr"}
 
 
 @pytest.mark.parametrize(
     ("text", "problem"),
-    [
-        ("error", "cannot count"),
-        ("exit", "code 4"),
-        ("twice", "more than one"),
-        ("escape", "outside output_dir"),
-    ],
+    [("error", "cannot shout"), ("exit", "code 4"), ("escape", "outside output_dir")],
 )
-async def test_programs_that_fail(engine, folder, scheduler, text, problem):
+async def test_protocol_failures(engine, folder, scheduler, text, problem):
     result = await engine.cook(
-        count(engine, text), scheduler=scheduler, cook_folder=folder
+        shout(engine, text), scheduler=scheduler, cook_folder=folder
     )
     assert problem in result.errors["n"]
 
 
-@pytest.mark.skipif(shutil.which("ruby") is None, reason="needs ruby")
-async def test_ruby(engine, folder, scheduler):
-    result = await engine.cook(
-        count(engine, "a b", "ruby-count"), scheduler=scheduler, cook_folder=folder
-    )
-    assert result.outputs == {"count": 2}, result.errors
+async def test_two_results(engine, folder):
+    """Only a process that cooks one node is read to its end."""
+    result = await engine.cook(shout(engine, "twice"), cook_folder=folder)
+    assert "more than one" in result.errors["n"]
 
 
 async def test_missing_interpreter(engine, folder, scheduler):

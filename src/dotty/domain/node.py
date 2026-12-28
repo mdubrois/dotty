@@ -34,7 +34,7 @@ from dotty.domain.versioning import ConformNode, ConformStep, is_version, make_s
 InputsT = TypeVar("InputsT")
 OutputsT = TypeVar("OutputsT")
 NodeClass = TypeVar("NodeClass", bound="type[Node[Any, Any]]")
-Runtime: TypeAlias = Literal["host", "python", "code", "ruby", "go", "rust", "file"]
+Runtime: TypeAlias = Literal["host", "python", "code"]
 
 _TO_JSON: TypeAdapter[Any] = TypeAdapter(Any)
 
@@ -128,7 +128,6 @@ class NodeDefinition(BaseModel):
     version: str
     category: str = Field(default=GENERIC, pattern=r"^[a-z][a-z0-9-]*$")
     runtime: Runtime | None = None
-    entrypoint: str | None = None
     consumes_tokens: bool = False
     side_effects: SideEffects = "read_only"
     side_effects_from_tool: bool = False
@@ -136,7 +135,6 @@ class NodeDefinition(BaseModel):
     cache_policy: CachePolicy = "auto"
     default_pre_cook: tuple[str, ...] = ()
     default_post_cook: tuple[str, ...] = ()
-    accepts_files: bool = False
     declares_ports: bool = False
 
 

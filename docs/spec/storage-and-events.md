@@ -71,7 +71,7 @@ values, with both stores. Without a cipher, files stay readable.
 - Resuming needs the same cipher. Refuse, with `EncryptionError`, an encrypted file
   without a cipher and a readable cook file with one: never mix both in a cook graph.
 - Only Python nodes in the engine's process can cook. Refuse `out-of-process`, other
-  interpreters and other languages, which exchange large values through files.
+  interpreters and `python-code`, which run in another process.
 - The logs of the process name the failed node but not its error, which could quote
   the data. The error is in the result.
 - Not hidden: the name of the graph and the time, in the file name; sizes, dates and

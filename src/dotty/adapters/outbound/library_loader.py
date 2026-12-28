@@ -9,44 +9,21 @@ import json
 import re
 import sys
 import types
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Literal
 
 # third-party imports
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 # local imports
 from dotty.application.registry import CodeLocation, NodeType
 from dotty.application.validation import describe_error
 from dotty.domain.cook_key import digest_bytes
-from dotty.domain.errors import DottyError, LibraryError
-from dotty.domain.messages import SideEffects
-from dotty.domain.models import PortSpec
-from dotty.domain.node import Node, NodeDefinition, model_ports, port_field
-from dotty.domain.port_types import annotation_of
+from dotty.domain.errors import LibraryError
+from dotty.domain.node import Node
 
 PACKAGE = "dotty_libraries"
 BUILTIN_FOLDER = Path(__file__).parents[2] / "builtin"
-
-
-class ForeignNode(BaseModel):
-    """A node type written in another language."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    name: str
-    description: str
-    version: str
-    category: str = "generic"
-    runtime: Literal["ruby", "go", "rust", "file"]
-    entrypoint: str
-    inputs: dict[str, PortSpec] = Field(default_factory=dict)
-    outputs: dict[str, PortSpec] = Field(default_factory=dict)
-    consumes_tokens: bool = False
-    side_effects: SideEffects = "read_only"
-    accepts_files: bool = False
-    cache_policy: Literal["auto", "never"] = "auto"
 
 
 class LibraryFile(BaseModel):
@@ -58,7 +35,6 @@ class LibraryFile(BaseModel):
     description: str = ""
     version: str
     python_modules: list[str] = Field(default_factory=list)
-    nodes: list[ForeignNode] = Field(default_factory=list)
 
 
 def _package(name: str, path: list[str]) -> None:
@@ -112,26 +88,6 @@ def python_node_type(
             digest_bytes(path.read_bytes()) if path.is_file() and not builtin else None
         ),
     )
-
-
-def _model(name: str, ports: Mapping[str, PortSpec]) -> type[BaseModel]:
-    """Create the model of the ports of a foreign node."""
-    fields: dict[str, Any] = {}
-    for port_name, port in ports.items():
-        annotation = annotation_of(port.type)
-        options = {
-            "multiple": port.multiple,
-            "label": port.label,
-            "description": port.description,
-        }
-        if port.has_default:
-            fields[port_name] = (
-                annotation if port.default is not None else annotation | None,
-                port_field(port.default, **options),
-            )
-        else:
-            fields[port_name] = (annotation, port_field(**options))
-    return create_model(name, __config__=ConfigDict(extra="forbid"), **fields)
 
 
 class FolderLibrarySource:
@@ -226,39 +182,4 @@ class FolderLibrarySource:
                 and cls.registered
                 and cls.__module__ == module.__name__
             ]
-        found += [self._foreign(library, node, root) for node in library.nodes]
         return found
-
-    def _foreign(self, library: LibraryFile, node: ForeignNode, root: Path) -> NodeType:
-        source = f"{root / 'library.json'} ({node.name})"
-        entrypoint = self._inside(root, node.entrypoint)
-        try:
-            definition = NodeDefinition(
-                **node.model_dump(exclude={"inputs", "outputs"})
-            )
-            inputs = _model(f"{node.name}-inputs", node.inputs)
-            outputs = _model(f"{node.name}-outputs", node.outputs)
-            model_ports(inputs)
-            ports = model_ports(outputs)
-        except ValidationError as error:
-            raise LibraryError(f"{source}: {describe_error(error)}") from error
-        except DottyError as error:
-            raise LibraryError(f"{source}: {error}") from error
-        if node.consumes_tokens and (
-            "usage" not in ports or ports["usage"].type != "usage"
-        ):
-            raise LibraryError(
-                f"{source}: a node that consumes tokens needs a 'usage' output."
-            )
-        if any("secret" in port.type for port in ports.values()):
-            raise LibraryError(f"{source}: an output cannot be a secret.")
-        return NodeType(
-            type_id=f"{library.namespace}:{node.name}",
-            definition=definition,
-            inputs_model=inputs,
-            outputs_model=outputs,
-            runtime=node.runtime,
-            entrypoint=entrypoint,
-            source=source,
-            source_digest=digest_bytes(entrypoint.read_bytes()),
-        )

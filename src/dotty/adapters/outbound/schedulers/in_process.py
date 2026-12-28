@@ -8,7 +8,7 @@ import sys
 
 # local imports
 from dotty.adapters.outbound.schedulers.process import (
-    foreign_command,
+    code_command,
     is_python,
     python_interpreter,
     run_once,
@@ -52,7 +52,7 @@ class InProcessScheduler:
         cls = request.node_type.cls
         interpreter = python_interpreter(request)
         if not is_python(request):
-            work = run_once(foreign_command(request), request)
+            work = run_once(code_command(request), request)
             return await with_timeout(request, work, "")
         if interpreter != sys.executable:
             work = run_once([interpreter, *RUNNER], request)

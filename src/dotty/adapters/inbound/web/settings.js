@@ -2,7 +2,7 @@
 
 import { by_id, element, port_label, value_text, zone } from "./dom.js";
 
-const RUNTIMES = { python: "Python", ruby: "Ruby", go: "Go", rust: "Rust (cargo)" };
+const RUNTIMES = { python: "Python" };
 const SECRET_NAME = /_(KEY|TOKEN|SECRET|PASSWORD)$/i;
 const VARIABLE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const DYNAMIC_VARIABLE = /\$\$\{|\$\{CONTEXT_OPTIONS\.([A-Za-z_][A-Za-z0-9_]*)\}/g;

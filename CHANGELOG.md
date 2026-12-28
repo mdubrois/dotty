@@ -8,6 +8,13 @@
 - The web page shows the version of Dotty next to its name.
 - `GET /version` in the HTTP API.
 
+### Removed
+
+- Node types that are not Python classes: the `ruby`, `go`, `rust` and `file` runtimes,
+  and the `nodes` list of `library.json`, with `entrypoint` and `accepts_files`. A
+  library that has a `nodes` key, even an empty one, no longer loads: remove the key and
+  write those types in Python.
+
 ## 0.2.0
 
 ### Added

@@ -157,8 +157,7 @@ writes the comments, and Black joins lines that fit: do not do either by hand.
   database through PgBouncer in transaction mode. They are skipped without them.
 - Use the fake clock and `asyncio.Event`, never `sleep`, to test timing and
   parallelism.
-- Skip Ruby, Go and Rust tests when the tool is not installed; a Python script used
-  as a `file` node always tests the protocol.
+- A stand-in interpreter, `tests/fixtures/fake_interpreter.py`, tests the protocol.
 - Every node type tests its cook, its validation errors and its conform steps. Every
   bug fix starts with a failing test.
 - Every graph in `examples/graphs` has a section and an image in `docs/human.md`. After

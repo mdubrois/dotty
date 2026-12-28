@@ -36,8 +36,8 @@ request. Do not leave stubs for later milestones.
    a 50-step loop stores each message once, and no cook record contains an embedding.
 6. **Libraries and versions.** Library loading, conform steps, several versions of one
    type.
-7. **Runtimes.** Out-of-process scheduler, worker pool, runner, protocol, other
-   languages, scheduler and environment inheritance, timeouts.
+7. **Runtimes.** Out-of-process scheduler, worker pool, runner, protocol, scheduler
+   and environment inheritance, timeouts.
    *Done when:* the scheduler contract tests pass for both schedulers, and the
    precedence argument, node, parent, default is tested.
 8. **Interfaces and storage.** CLI, HTTP API, SSE, SQLite adapter. Postgres adapter

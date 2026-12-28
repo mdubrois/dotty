@@ -39,39 +39,28 @@ def python_interpreter(request: CookRequest) -> str:
 
 
 def check_may_leave(request: CookRequest) -> None:
-    """Refuse to give the inputs of an encrypted cook to another program.
+    """Refuse to give the inputs of an encrypted cook to another process.
 
-    Large values go through files, and the program could write others.
+    Large values go through files, and the code there could write others.
 
     :raises NotStartedError: If the cook is encrypted.
     """
     if request.encrypted:
         raise NotStartedError(
             "An encrypted cook graph only runs Python nodes in the process of the "
-            "engine. Use the in-process scheduler, and no other interpreter or "
-            "language for this node."
+            "engine. Use the in-process scheduler, and no other interpreter and no "
+            "code written in this node."
         )
 
 
 def is_python(request: CookRequest) -> bool:
-    """Tell whether a node is written in Python."""
-    return request.node_type.runtime in ("host", "python")
+    """Tell whether a node is a Python class, not code written in the node."""
+    return request.node_type.runtime != "code"
 
 
-def foreign_command(request: CookRequest) -> list[str]:
-    """Return the command that runs a node in another language."""
-    runtime, entrypoint = (request.node_type.runtime, str(request.node_type.entrypoint))
-    if runtime == "file":
-        return [entrypoint]
-    if runtime == "code":
-        return [python_interpreter(request), "-P", str(CODE_RUNNER)]
-    default = {"ruby": "ruby", "go": "go", "rust": "cargo"}[runtime]
-    program = request.execution.interpreters.get(runtime, default)
-    return {
-        "ruby": [program, entrypoint],
-        "go": [program, "run", entrypoint],
-        "rust": [program, "run", "--quiet", "--release", "--manifest-path", entrypoint],
-    }[runtime]
+def code_command(request: CookRequest) -> list[str]:
+    """Return the command that runs the code written in a node."""
+    return [python_interpreter(request), "-P", str(CODE_RUNNER)]
 
 
 def _write_inputs(request: CookRequest, *, use_files: bool) -> dict[str, Json]:
@@ -119,8 +108,7 @@ def _read_outputs(outputs: dict[str, Json], folder: Path) -> dict[str, Json]:
 async def cook_message(request: CookRequest) -> bytes:
     """Return the line that asks a child process to cook a node."""
     python = is_python(request)
-    use_files = python or request.node_type.definition.accepts_files
-    inputs = await asyncio.to_thread(_write_inputs, request, use_files=use_files)
+    inputs = await asyncio.to_thread(_write_inputs, request, use_files=python)
     message: dict[str, Json] = {
         "protocol": PROTOCOL,
         "type": "cook",

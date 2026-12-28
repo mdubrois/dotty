@@ -11,8 +11,8 @@ from dotty.adapters.outbound.schedulers.in_process import RUNNER, with_timeout
 from dotty.adapters.outbound.schedulers.process import (
     ChildProcess,
     check_may_leave,
+    code_command,
     finish_anyway,
-    foreign_command,
     is_python,
     python_interpreter,
     run_once,
@@ -65,7 +65,7 @@ class OutOfProcessScheduler:
         if is_python(request):
             work = self._cook_python(request)
         else:
-            work = run_once(foreign_command(request), request)
+            work = run_once(code_command(request), request)
         return await with_timeout(request, work, "")
 
     async def _cook_python(self, request: CookRequest) -> CookOutcome:

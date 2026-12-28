@@ -24,6 +24,5 @@
     "nodes/post_inference.py",
     "nodes/context_usage.py",
     "nodes/compact_context.py"
-  ],
-  "nodes": []
+  ]
 }

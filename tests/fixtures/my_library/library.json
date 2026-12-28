@@ -2,25 +2,5 @@
   "namespace": "my_library",
   "description": "Text helpers.",
   "version": "0.1.0",
-  "python_modules": ["nodes/shout.py", "nodes/probe.py"],
-  "nodes": [
-    {
-      "name": "word-count",
-      "description": "Count the words in a text.",
-      "version": "0.1.0",
-      "runtime": "file",
-      "entrypoint": "nodes/word_count/main.py",
-      "inputs": {"text": {"type": "str"}},
-      "outputs": {"count": {"type": "int"}}
-    },
-    {
-      "name": "ruby-count",
-      "description": "Count the words in a text.",
-      "version": "0.1.0",
-      "runtime": "ruby",
-      "entrypoint": "nodes/word_count/main.rb",
-      "inputs": {"text": {"type": "str"}},
-      "outputs": {"count": {"type": "int"}}
-    }
-  ]
+  "python_modules": ["nodes/shout.py", "nodes/probe.py"]
 }

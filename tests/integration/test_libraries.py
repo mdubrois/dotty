@@ -107,6 +107,7 @@ def test_library_problems(copy, tmp_path):
     write(python_modules=["../outside.py"])
     with pytest.raises(LibraryError, match="inside"):
         make_registry([copy])
-    write(nodes=data["nodes"] + data["nodes"][:1])
+    shutil.copy(copy / "nodes" / "shout.py", copy / "nodes" / "again.py")
+    write(python_modules=["nodes/shout.py", "nodes/again.py"])
     with pytest.raises(LibraryError, match="declared twice"):
         make_registry([copy])
