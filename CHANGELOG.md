@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0
+
 ### Added
 
 - Tabs in the web page, to open several graphs and switch between them. Each tab keeps
