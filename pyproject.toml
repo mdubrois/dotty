@@ -1,6 +1,6 @@
 [project]
 name = "dotty"
-version = "0.3.0"
+version = "0.3.1"
 description = "Build and cook graphs of AI nodes."
 readme = "README.md"
 license = "MIT"
