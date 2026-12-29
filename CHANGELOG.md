@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- A light and dark theme toggle on the documentation site. It follows the system
+  setting by default.
+
 ## 0.3.0
 
 ### Added
