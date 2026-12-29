@@ -6,44 +6,76 @@ import { savable_text } from "./settings.js";
 export const FOR_EACH = "builtin:for-each";
 export const NO_FIELDS = [];
 
+/** Return what belongs to one graph, before it is opened. Each tab has its own. */
+export function new_document() {
+  return {
+    /** What people change and save. */
+    design: null,
+    /** What is on the screen: the design, or the graph of a run with its added nodes. */
+    graph: null,
+    run: null,
+    /** The cook graph that this design can continue, even after its run left the screen. */
+    cook_uid: null,
+    starting: false,
+    /** Containers that are open: their node name, and an iteration for a loop. */
+    steps: [],
+    /** Positions of the cards that were moved, by level. */
+    places: new Map(),
+    /** Cards that show all their inputs, by level. */
+    expanded: new Map(),
+    /** Card or path shown in the details panel. */
+    selected: null,
+    /** Edge that is selected, instead of a card. */
+    edge: null,
+    /** Node cards that are selected together, when there are several. */
+    picked: new Set(),
+    /** Place of the selected group in the list of this level. */
+    group: null,
+    /** Fields of the details panel, kept while what they change is the same. */
+    fields: { key: "", list: NO_FIELDS },
+    /** Goes up when the graph changes under the fields, as when undoing. */
+    epoch: 0,
+    /** The last change, to wait for before cooking or saving. */
+    pending: Promise.resolve(),
+    /** The file of the graph: its `name`, `path` and `text`, and a `handle` to write in it. */
+    file: null,
+  };
+}
+
+/** The graph of the tab on the screen, and what all the tabs share. */
 export const state = {
-  /** What people change and save. */
-  design: null,
-  /** What is on the screen: the design, or the graph of a run with its added nodes. */
-  graph: null,
-  run: null,
-  /** The cook graph that this design can continue, even after its run left the screen. */
-  cook_uid: null,
-  starting: false,
-  /** Containers that are open: their node name, and an iteration for a loop. */
-  steps: [],
-  /** Positions of the cards that were moved, by level. */
-  places: new Map(),
-  /** Cards that show all their inputs, by level. */
-  expanded: new Map(),
-  /** Card or path shown in the details panel. */
-  selected: null,
-  /** Edge that is selected, instead of a card. */
-  edge: null,
-  /** Node cards that are selected together, when there are several. */
-  picked: new Set(),
-  /** Place of the selected group in the list of this level. */
-  group: null,
+  ...new_document(),
   /** Whether the panel on the right may show. */
   details_open: true,
   /** The node that was copied, and where it was. Kept when another graph opens. */
   copied: null,
-  /** Fields of the details panel, kept while what they change is the same. */
-  fields: { key: "", list: NO_FIELDS },
-  /** Goes up when the graph changes under the fields, as when undoing. */
-  epoch: 0,
-  /** The last change, to wait for before cooking or saving. */
-  pending: Promise.resolve(),
   /** Where the pointer is on the screen, while it is over the canvas. */
   pointer: null,
-  /** The file of the graph: its `name`, `path` and `text`, and a `handle` to write in it. */
-  file: null,
 };
+
+/** Return what `state` holds of the graph on the screen, to keep it in its tab. */
+export function document_now() {
+  return Object.fromEntries(Object.keys(new_document()).map((name) => [name, state[name]]));
+}
+
+/** Work that uses `state` after waiting, and so needs its graph to stay on the screen. */
+const held = new Set();
+
+/** Keep the graph on the screen until some work is done. Returns that work. */
+export function hold(work) {
+  const done = work.catch(() => {}).then(() => held.delete(done));
+  held.add(done);
+  return work;
+}
+
+/** Wait until another graph can be shown. Work that is held must not call this. */
+export async function settled() {
+  do {
+    await Promise.all(held);
+    // What waits for that work goes on first, and may start more.
+    await new Promise((resolve) => setTimeout(resolve));
+  } while (held.size);
+}
 
 /** Tell whether something would be lost without saving, in the graph or the settings. */
 export function has_changes() {

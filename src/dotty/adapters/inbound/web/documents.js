@@ -14,10 +14,10 @@ import { open_search } from "./menu.js";
 import { request, Run } from "./run.js";
 import { keep_handle } from "./session.js";
 import { graph_to_save, savable_text, show_settings, update_settings } from "./settings.js";
-import { has_changes, is_busy, set_selection, state } from "./state.js";
+import { hold, is_busy, state } from "./state.js";
+import { check_can_follow, go_to_tab, open_tab, tab_of_cook, tab_of_file } from "./tabs.js";
 import {
-  attempt, draw_breadcrumb, draw_level, notify, READABLE_SCALE, render, render_summary, show_panel,
-  show_tab,
+  attempt, draw_breadcrumb, draw_level, notify, READABLE_SCALE, render, show_panel, show_parts, show_tab,
 } from "./view.js";
 
 function check_graph(data) {
@@ -33,18 +33,15 @@ export async function design_of(data, path = null) {
   return { design: await Design.open(graph, path), cook };
 }
 
-export function show_graph({ design, cook }, run = null, graph = design.graph) {
-  state.run?.close();
-  Object.assign(state, {
-    design, graph, run, cook_uid: run?.cook_uid ?? null, steps: [], places: new Map(), expanded: new Map(), file: null,
-  });
-  set_selection();
-  state.epoch += 1;
-  by_id("main").classList.remove("empty");
-  by_id("drop_hint").hidden = true;
-  for (const id of ["settings_button", "details_button", "save_button", "version_button", "zoom", "picture"]) {
-    by_id(id).hidden = false;
-  }
+/**
+ * Show a graph in the tab on the screen, which is new.
+ *
+ * It may come with its `run`, the `graph` of that run, its `file`, and the `cook_uid` of
+ * the cook graph to continue.
+ */
+export function show_graph({ design, cook }, { run = null, graph = design.graph, file = null, cook_uid = null } = {}) {
+  Object.assign(state, { design, graph, run, file, cook_uid });
+  show_parts(true);
   show_panel(true);
   show_tab("settings");
   show_settings(design, cook, (name, value) =>
@@ -56,18 +53,9 @@ export function show_graph({ design, cook }, run = null, graph = design.graph) {
   fit(READABLE_SCALE);
 }
 
-/** Ask before losing changes. Tells whether to go on. */
-function may_leave() {
-  if (is_busy()) {
-    notify("Stop the run before opening another graph.");
-    return false;
-  }
-  return !has_changes() || window.confirm("The changes to this graph are not saved. Discard them?");
-}
-
 /** Open a file, or the handle of one, which lets the page save in it. */
 export async function open_file(source) {
-  if (!source || !may_leave()) return;
+  if (!source) return;
   try {
     const handle = source.getFile ? source : null;
     const text = await (handle ? await handle.getFile() : source).text();
@@ -75,32 +63,48 @@ export async function open_file(source) {
     check_graph(data);
     // A cook file goes on where it was, if its results are on this server.
     if (data.cook && (await open_known_cook(data.uid))) return;
+    const known = handle && !data.cook && (await tab_of_file(handle, text));
+    if (known) {
+      await go_to_tab(known);
+      return;
+    }
     // Saving must never replace a cook file, which holds results.
     const file = data.cook ? null : { handle, name: source.name, text, path: await path_of(source.name, text) };
-    show_graph(await design_of(data, file?.path));
-    state.file = file;
     if (file) file.key = await keep_handle(handle);
-    render_summary();
-    history.replaceState(null, "", location.pathname);
-    notify(null);
+    const opened = await design_of(data, file?.path);
+    await open_tab(() => show_graph(opened, { file }));
   } catch (error) {
     const reason = error instanceof SyntaxError ? "it is not valid JSON." : error.message;
     notify(`${source.name} cannot be opened: ${reason}`);
   }
 }
 
-/** Show a cook graph with the results of its last run, to look at it or continue it. */
-async function open_cook({ cook_uid, run_id }) {
-  const { run, graph } = run_id
-    ? await Run.open(run_id)
-    : { run: null, graph: await request(`cooks/${encodeURIComponent(cook_uid)}/graph`) };
+/** Open a run that the server has, in a new tab. */
+export async function open_run(run_id) {
+  const { run, graph } = await Run.open(run_id);
   const opened = await design_of(graph);
-  if (run) show_graph(opened, run, graph);
-  else show_graph(opened);
-  state.cook_uid = cook_uid;
-  history.replaceState(null, "", run ? `#${run.run_id}` : location.pathname);
-  render();
-  if (run) follow_run(run);
+  await open_tab(() => {
+    show_graph(opened, { run, graph, cook_uid: run.cook_uid });
+    history.replaceState(null, "", `#${run.run_id}`);
+    follow_run(run);
+  });
+}
+
+/** Show a cook graph with the results of its last run, to look at it or continue it. */
+async function open_cook({ cook_uid, run_id, status }) {
+  // Two tabs must not continue the same cook graph.
+  const known = tab_of_cook(cook_uid);
+  if (known) {
+    await go_to_tab(known);
+    return;
+  }
+  if (status === "cooking") check_can_follow();
+  if (run_id) {
+    await open_run(run_id);
+    return;
+  }
+  const opened = await design_of(await request(`cooks/${encodeURIComponent(cook_uid)}/graph`));
+  await open_tab(() => show_graph(opened, { cook_uid }));
 }
 
 /** Show the cook graph with a uid. Tells whether the server has it. */
@@ -113,7 +117,6 @@ async function open_known_cook(uid) {
     return false;
   }
   await open_cook(found);
-  notify(null);
   return true;
 }
 
@@ -134,14 +137,15 @@ export async function choose_cook() {
     });
   };
   const { left, bottom } = by_id("cooks_button").getBoundingClientRect();
-  open_search("Open a past cook", find, (cook) => may_leave() && attempt(open_cook(cook)), left, bottom + 4, "No cook matches.");
+  open_search("Open a past cook", find, (cook) => attempt(open_cook(cook)), left, bottom + 4, "No cook matches.");
 }
 
 export async function start_from_scratch() {
-  if (!may_leave()) return;
-  show_graph({ design: await Design.open(new_graph()) });
-  show_tab("library");
-  history.replaceState(null, "", location.pathname);
+  const design = await Design.open(new_graph());
+  await open_tab(() => {
+    show_graph({ design });
+    show_tab("library");
+  });
 }
 
 const file_name = (graph) => `${(graph.name || "graph").replace(/[^\w.-]+/g, "_")}.json`;
@@ -182,11 +186,11 @@ export async function choose_graph_file(use) {
     await use(folder && path.startsWith(folder) ? path.slice(folder.length) : name);
   };
   if (can_write()) {
-    attempt(ask_file().then(async (handle) => handle && use_file(await handle.getFile())));
+    attempt(hold(ask_file().then(async (handle) => handle && use_file(await handle.getFile()))));
     return;
   }
   const field = element("input", { type: "file", accept: ".json" });
-  field.addEventListener("change", () => field.files[0] && attempt(use_file(field.files[0])));
+  field.addEventListener("change", () => field.files[0] && attempt(hold(use_file(field.files[0]))));
   field.click();
 }
 
@@ -209,7 +213,11 @@ async function choose_place(design) {
  *
  * `how` may also be "elsewhere", to ask anyway, or "version", for a new file next to it.
  */
-export async function save_graph(how = "here") {
+export function save_graph(how = "here") {
+  return hold(write_graph(how));
+}
+
+async function write_graph(how) {
   // A field gives its value when it loses the focus.
   document.activeElement?.blur();
   await state.pending;
@@ -232,7 +240,7 @@ export async function save_graph(how = "here") {
   } else {
     const file = opened ?? { handle, name: handle.name, path: null, text: await (await handle.getFile()).text() };
     if (!(await write_file(file, text))) return;
-    if (!opened) attempt(set_file(file));
+    if (!opened) attempt(hold(set_file(file)));
   }
   design.saved = Design.text_of(written);
   design.saved_settings = settings;

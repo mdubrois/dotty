@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+### Added
+
+- Tabs in the web page, to open several graphs and switch between them. Each tab keeps
+  its own file, changes, undo, settings and run, and goes on cooking in the background.
+  At most 4 tabs cook at once. Reloading the page shows its tabs again.
+- A **?** icon in the web page, which opens the documentation.
+
+### Changed
+
+- In the web page, New, Open, a dropped file and Past cooks open a new tab instead of
+  replacing the graph on the screen. A file or a cook graph that is already open shows
+  its tab.
+
 ## 0.3.1
 
 ### Added

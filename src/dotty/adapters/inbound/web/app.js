@@ -3,28 +3,22 @@
 import { fit, focus_card, start_canvas, to_world } from "./canvas.js";
 import {
   add_type, copy_selected, go_back, group_selection, middle_place, paste_copied, remove_selected,
-  show_change, ungroup_selection,
+  ungroup_selection,
 } from "./changes.js";
-import { continue_cook, follow_run, start_run, stop_run } from "./cooking.js";
-import { Design } from "./design.js";
-import {
-  choose_cook, design_of, open_file, save_graph, show_graph, start_from_scratch,
-} from "./documents.js";
+import { continue_cook, start_run, stop_run } from "./cooking.js";
+import { choose_cook, open_file, open_run, save_graph, start_from_scratch } from "./documents.js";
 import { by_id } from "./dom.js";
-import { without_files } from "./edits.js";
 import { ask_file, can_write, dropped_file } from "./files.js";
 import { dragged_type, is_node_drag, start_library } from "./library.js";
 import { start_menu } from "./menu.js";
 import { search_node } from "./menus.js";
 import { save_picture } from "./picture.js";
 import { start_resizing } from "./resize.js";
-import { request, Run } from "./run.js";
-import { keep_session, kept_handle, kept_session } from "./session.js";
-import { restore_settings, written_settings } from "./settings.js";
-import { has_changes, selected_card, state } from "./state.js";
+import { request } from "./run.js";
+import { selected_card, state } from "./state.js";
+import { has_unsaved_tabs, keep_tabs, restore_tabs } from "./tabs.js";
 import {
-  attempt, draw_level, go_up, notify, READABLE_SCALE, refresh, render_summary, select, show_panel,
-  show_right_panel, show_tab,
+  attempt, go_up, notify, refresh, render_summary, select, show_panel, show_right_panel, show_tab,
 } from "./view.js";
 
 /**
@@ -95,68 +89,15 @@ function start_dropping() {
   });
 }
 
-/** Keep what is on the screen, to show it again after a reload. */
-function keep_page() {
-  if (!state.design) return;
-  const { design, file, run, steps } = state;
-  keep_session({
-    address: location.hash,
-    graph: without_files(design.graph),
-    saved: design.saved,
-    saved_settings: design.saved_settings,
-    path: design.path,
-    file: file && { name: file.name, path: file.path, text: file.text, key: file.key },
-    settings: written_settings(),
-    steps,
-    // A run of an older graph is not shown again.
-    run_id: run && !run.detached ? run.run_id : null,
-    cook_uid: state.cook_uid,
-  });
-}
-
-/** Show again the graph that was on the screen before a reload. */
-async function restore_page(session) {
-  const design = await Design.open(session.graph, session.path);
-  design.saved = session.saved;
-  const handle = await kept_handle(session.file?.key);
-  // People may have opened another graph while this one was coming back.
-  if (state.design) return;
-  show_graph({ design });
-  state.file = session.file && { ...session.file, handle };
-  design.saved_settings = session.saved_settings ?? design.saved_settings;
-  restore_settings(session.settings);
-  state.steps = session.steps;
-  state.cook_uid = session.cook_uid ?? null;
-  show_change(true);
-  fit(READABLE_SCALE);
-  if (session.run_id) await restore_results(session.run_id);
-}
-
-/** Show the results of a run on the design, if the server still has it. */
-async function restore_results(run_id) {
-  const { design } = state;
+/** Show again the tabs of before a reload, and the run named in the address. */
+async function restore_page() {
+  // Showing a tab changes the address.
+  const { hash } = location;
+  const address = await restore_tabs();
+  if (!hash || hash === address) return;
   try {
-    const { run, graph } = await Run.open(run_id);
-    if (state.design !== design || state.run || design.graph !== state.graph) return;
-    Object.assign(state, { run, graph });
-    draw_level();
-    follow_run(run);
+    await open_run(hash.slice(1));
   } catch (error) {
-    history.replaceState(null, "", location.pathname);
-    notify(`The results of the last run are gone: ${error.message}`);
-  }
-}
-
-/** After a reload, show again the run named in the address. */
-async function restore_run() {
-  const run_id = location.hash.slice(1);
-  if (!run_id) return;
-  try {
-    const { run, graph } = await Run.open(run_id);
-    show_graph(await design_of(graph), run, graph);
-    follow_run(run);
-  } catch (error) {
-    history.replaceState(null, "", location.pathname);
     notify(`The run of this address cannot be shown: ${error.message}`);
   }
 }
@@ -210,16 +151,13 @@ function start_page() {
   listen("notice_close", "click", () => notify(null));
   document.addEventListener("keydown", on_key);
   window.addEventListener("beforeunload", (event) => {
-    if (has_changes()) event.preventDefault();
+    if (has_unsaved_tabs()) event.preventDefault();
   });
-  window.addEventListener("pagehide", keep_page);
+  window.addEventListener("pagehide", keep_tabs);
   setInterval(() => state.run?.cooking && refresh(), 100);
   attempt(show_version());
   attempt(start_library((type) => attempt(add_type(type, middle_place()))));
-  const session = kept_session();
-  // Another address asks for another run.
-  if (session?.address === location.hash) attempt(restore_page(session));
-  else restore_run();
+  attempt(restore_page());
 }
 
 start_page();

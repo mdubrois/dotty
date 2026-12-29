@@ -1,20 +1,20 @@
-/** What a tab keeps to show its graph again after a reload. */
+/** What a tab of the browser keeps to show its graphs again after a reload. */
 
-const KEY = "dotty.session";
+const KEY = "dotty.tabs";
 const STORE = "handles";
 
-/** Keep a session in this tab. Closing the tab forgets it. */
+/** Keep a session in this tab of the browser. Closing the tab forgets it. */
 export function keep_session(session) {
   try {
     sessionStorage.setItem(KEY, JSON.stringify(session));
   } catch (error) {
-    // Better nothing than an older graph.
+    // Better nothing than older graphs.
     sessionStorage.removeItem(KEY);
-    console.warn(`The graph will not survive a reload: ${error.message}`);
+    console.warn(`The graphs will not survive a reload: ${error.message}`);
   }
 }
 
-/** Return the session of this tab, or null. */
+/** Return the session of this tab of the browser, or null. */
 export function kept_session() {
   return JSON.parse(sessionStorage.getItem(KEY));
 }

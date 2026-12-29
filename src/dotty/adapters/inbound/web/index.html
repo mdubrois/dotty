@@ -47,11 +47,16 @@
       <button id="run_button" type="submit" form="settings" class="primary icon_button tool" title="Run" aria-label="Run" disabled>
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3 L12.5 8 L4.5 13 Z" /></svg>
       </button>
+      <a id="help_link" class="help" href="https://mdubrois.github.io/dotty/" target="_blank" rel="noopener noreferrer" title="Help: open the documentation" aria-label="Help: open the documentation">
+        <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.75 A6.25 6.25 0 1 0 8 14.25 A6.25 6.25 0 1 0 8 1.75 M6 6.25 A2 2 0 1 1 8 8.25 V9.25 M8 11.5 h.01" /></svg>
+      </a>
       <button id="details_button" type="button" class="quiet icon_button" aria-controls="details" hidden>
         <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3 H14 V13 H2 Z M9.5 3 V13" /></svg>
       </button>
       <input id="file_input" type="file" accept=".json,application/json" hidden />
     </header>
+
+    <nav id="graph_tabs" class="graph_tabs" aria-label="Open graphs" hidden></nav>
 
     <div id="notice" class="notice" role="alert" hidden>
       <pre id="notice_text"></pre>

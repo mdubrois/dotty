@@ -6,7 +6,7 @@ const EDGE = 8;
 let before = null;
 
 /** Close the menu, and give the focus back to what had it. */
-function close() {
+export function close_menu() {
   const menu = by_id("menu");
   if (menu.hidden) return;
   const had_focus = menu.contains(document.activeElement);
@@ -20,7 +20,7 @@ function on_key(event) {
   const items = [...by_id("menu").querySelectorAll("input, button:enabled")];
   const place = items.indexOf(document.activeElement);
   const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-  if (event.key === "Escape" || event.key === "Tab") close();
+  if (event.key === "Escape" || event.key === "Tab") close_menu();
   else if (step && items.length) items.at((place + step) % items.length).focus();
   else return;
   event.preventDefault();
@@ -28,7 +28,7 @@ function on_key(event) {
 
 /** Show elements in the menu, at a place of the screen. */
 function show(role, title, children, x, y) {
-  close();
+  close_menu();
   before = document.activeElement;
   const menu = by_id("menu");
   menu.setAttribute("role", role);
@@ -55,7 +55,7 @@ export function open_menu(title, items, x, y) {
       className: item.danger ? "danger" : "",
       disabled: Boolean(item.disabled),
       on_click: () => {
-        close();
+        close_menu();
         item.action();
       },
     }, icon(item.icon), element("span", {}, item.label), item.hint ? element("small", {}, item.hint) : null),
@@ -73,7 +73,7 @@ export function open_menu(title, items, x, y) {
 export function open_search(title, find, on_choice, x, y, nothing) {
   const list = element("div", { className: "found" });
   const choose = (value) => {
-    close();
+    close_menu();
     on_choice(value);
   };
   const update = () => {
@@ -101,10 +101,10 @@ export function start_menu() {
   const menu = by_id("menu");
   menu.addEventListener("keydown", on_key);
   menu.addEventListener("contextmenu", (event) => event.preventDefault());
-  const outside = (event) => menu.contains(event.target) || close();
+  const outside = (event) => menu.contains(event.target) || close_menu();
   document.addEventListener("pointerdown", outside, true);
   document.addEventListener("wheel", outside, { capture: true, passive: true });
-  document.addEventListener("keydown", (event) => event.key === "Escape" && close());
-  window.addEventListener("blur", close);
-  window.addEventListener("resize", close);
+  document.addEventListener("keydown", (event) => event.key === "Escape" && close_menu());
+  window.addEventListener("blur", close_menu);
+  window.addEventListener("resize", close_menu);
 }

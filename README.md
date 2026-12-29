@@ -6,7 +6,7 @@ parallel where possible, cache their results and stream their progress.
 
 Python 3.14, on macOS or Linux.
 
-![An agent with weather tools, cooked in the web page](docs/images/tools.png)
+![Two graphs open in tabs of the web page, showing an agent with weather tools](docs/images/tabs.png)
 
 | You are | Read |
 | --- | --- |
@@ -120,7 +120,8 @@ DOTTY_ALLOW_INLINE_GRAPHS=1 \
 ```
 
 Open http://127.0.0.1:8000, then drop a graph file on the page, for example
-`examples/graphs/explainer.json`, or start from scratch:
+`examples/graphs/explainer.json`, or start from scratch. Each graph opens in its own tab,
+and keeps cooking while you look at another:
 
 1. In the **Nodes** tab, drag a node to the graph, or click it. Or press Tab over the graph
    and type a part of its name.

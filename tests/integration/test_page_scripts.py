@@ -139,6 +139,33 @@ console.log(JSON.stringify({
 """
 
 
+TABS = """
+import { document_now, hold, new_document, settled, state } from "./state.js";
+
+const seen = [];
+let finish = null;
+const waiting = new Promise((resolve) => (finish = resolve));
+const change = async () => {
+  await hold(waiting);
+  // What follows a change may start another one.
+  await hold(Promise.reject(new Error("refused")).finally(() => seen.push("change")));
+};
+const changing = change().catch((error) => seen.push(error.message));
+const leaving = settled().then(() => seen.push("left"));
+finish();
+await Promise.all([changing, leaving]);
+
+Object.assign(state, { cook_uid: "a", copied: "node" });
+state.places.set("", "moved");
+const first = document_now();
+Object.assign(state, new_document());
+const second = [state.cook_uid, state.places.size, state.copied];
+Object.assign(state, first);
+const back = [state.cook_uid, state.places.size, "copied" in first];
+console.log(JSON.stringify({ seen, second, back }));
+"""
+
+
 def run_script(tmp_path, script):
     """Return what a script prints, next to the modules of the page."""
     folder = tmp_path / "web"
@@ -210,3 +237,11 @@ def test_colors_of_python_and_logs(tmp_path):
         "mark            ^",
         "error ValueError",
     ]
+
+
+@pytest.mark.skipif(NODE is None, reason=f"needs Node.js {OLDEST_NODE} or newer")
+def test_changing_tab_waits_for_changes(tmp_path):
+    found = run_script(tmp_path, TABS)
+    assert found["seen"] == ["change", "refused", "left"]
+    assert found["second"] == [None, 0, "node"], "only the copied node is shared"
+    assert found["back"] == ["a", 1, False]

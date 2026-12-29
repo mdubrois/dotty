@@ -6,12 +6,14 @@ import { by_id } from "./dom.js";
 import { GRAPH_FILE, names_of } from "./edits.js";
 import { Run } from "./run.js";
 import { read_settings, SettingError, update_settings } from "./settings.js";
-import { is_busy, selected_card, set_selection, state } from "./state.js";
+import { hold, is_busy, selected_card, set_selection, state } from "./state.js";
+import { check_can_follow, draw_tabs } from "./tabs.js";
 import { draw_level, notify, refresh, render, render_summary, show_panel, show_tab } from "./view.js";
 
 async function reload_graph(run) {
   try {
     const graph = await run.graph();
+    if (state.run !== run) run.missed = true;
     if (state.run !== run || run.detached) return;
     state.graph = graph;
     draw_level();
@@ -22,12 +24,26 @@ async function reload_graph(run) {
 
 export function follow_run(run) {
   run.on_change = (what) => {
-    if (state.run !== run) return;
+    if (state.run !== run) {
+      // Its tab is not on the screen.
+      if (what === "graph" || !run.cooking) run.missed = true;
+      draw_tabs();
+      return;
+    }
     if (what === "graph") reload_graph(run);
     if (!run.cooking) notify(run.error);
     refresh();
   };
   run.listen();
+}
+
+/** Show what the run did while its tab was not on the screen. */
+export function show_missed() {
+  const { run } = state;
+  if (!run?.missed) return;
+  run.missed = false;
+  if (!run.detached) reload_graph(run);
+  if (!run.cooking && run.error) notify(run.error);
 }
 
 /** Cook one node, with the nodes before it that have no result. */
@@ -57,12 +73,17 @@ async function read_files_again() {
  *
  * With `cook_uid`, that cook graph goes on. Otherwise a new one is made.
  */
-export async function start_run({ target = null, cook_uid = null } = {}) {
+export function start_run(options = {}) {
+  return hold(cook(options));
+}
+
+async function cook({ target = null, cook_uid = null }) {
   if (!state.design || is_busy()) return;
   notify(null);
   // Before waiting, so that a second click does not start another run.
   state.starting = true;
   try {
+    check_can_follow();
     await state.pending;
     await read_files_again();
     const body = { ...read_settings(), graph_path: state.design.path };

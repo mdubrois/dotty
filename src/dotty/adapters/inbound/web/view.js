@@ -1,7 +1,7 @@
 /** Draws the graph and the panels, and selects what is in them. */
 
 import { colors_of } from "./appearance.js";
-import { draw, fit, keep_in_place, pin_cards, reveal, update } from "./canvas.js";
+import { clear, draw, fit, keep_in_place, pin_cards, reveal, update } from "./canvas.js";
 import { cost_text, describe_card, LABELS } from "./cards.js";
 import { connect_ports, remember_places } from "./changes.js";
 import { show_cook_path } from "./cook_path.js";
@@ -14,6 +14,7 @@ import {
   current_body, design_body, design_node, FOR_EACH, has_changes, is_busy, join_path, level_expanded,
   level_places, level_ports, node_at, selected_card, selected_cards, set_selection, state,
 } from "./state.js";
+import { draw_tabs } from "./tabs.js";
 
 export const READABLE_SCALE = 0.55;
 
@@ -69,6 +70,7 @@ function render_details_button(has_selection) {
 export function render_summary() {
   const { run } = state;
   const cooking = is_busy();
+  draw_tabs();
   show_cook_path(state.cook_uid);
   const button = by_id("run_button");
   Object.assign(button, { hidden: cooking, disabled: false });
@@ -77,7 +79,7 @@ export function render_summary() {
   button.classList.toggle("primary", !state.cook_uid);
   by_id("continue_button").hidden = cooking || !state.cook_uid;
   by_id("stop_button").hidden = !run?.cooking;
-  for (const id of ["settings_fields", "open_button", "new_button", "cooks_button"]) by_id(id).disabled = cooking;
+  by_id("settings_fields").disabled = cooking;
   const name = state.design.graph.name || "Unnamed graph";
   by_id("graph_name").textContent = name;
   document.title = `${name} - Dotty`;
@@ -104,6 +106,33 @@ export function render_summary() {
   const text = parts.filter(Boolean).join(" · ");
   if (summary.textContent !== text) summary.textContent = text;
   summary.dataset.status = run.status;
+}
+
+/** Show or hide what is only there with a graph. */
+export function show_parts(has_graph) {
+  const was_empty = by_id("main").classList.contains("empty");
+  by_id("main").classList.toggle("empty", !has_graph);
+  by_id("drop_hint").hidden = has_graph;
+  for (const id of ["settings_button", "details_button", "save_button", "version_button", "zoom", "picture"]) {
+    by_id(id).hidden = !has_graph;
+  }
+  if (!has_graph) show_panel(false);
+  else if (was_empty) {
+    show_panel(true);
+    show_tab("settings");
+  }
+}
+
+/** Show the page as it is before a graph is opened. */
+export function show_nothing() {
+  show_parts(false);
+  clear();
+  hide_details();
+  show_cook_path(null);
+  for (const id of ["graph_name", "graph_path", "graph_description", "run_summary"]) by_id(id).textContent = "";
+  for (const id of ["breadcrumb", "problems", "continue_button", "stop_button"]) by_id(id).hidden = true;
+  Object.assign(by_id("run_button"), { hidden: false, disabled: true });
+  document.title = "Dotty";
 }
 
 /** Return the color of each node of this level, with those that a run added. */
@@ -301,6 +330,11 @@ export function show_tab(shown) {
 export function notify(message) {
   by_id("notice").hidden = !message;
   by_id("notice_text").textContent = message ?? "";
+}
+
+/** Return the message on the screen, or null. */
+export function notice_now() {
+  return by_id("notice").hidden ? null : by_id("notice_text").textContent;
 }
 
 /** Show why something could not be done. */

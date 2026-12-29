@@ -9,7 +9,7 @@ import {
 } from "./edits.js";
 import { update_settings } from "./settings.js";
 import {
-  current_body, design_body, design_node, is_busy, join_path, level_expanded, level_names, level_places,
+  current_body, design_body, design_node, hold, is_busy, join_path, level_expanded, level_names, level_places,
   level_ports, node_at, selected_card, selected_nodes, state,
 } from "./state.js";
 import { attempt, draw_changes, forget_drawing, render, select, select_group } from "./view.js";
@@ -70,13 +70,17 @@ export function change(names, edit, touched = [], { cosmetic = false } = {}) {
     show_change(cosmetic);
     return result;
   };
-  const result = work();
+  const result = hold(work());
   state.pending = result.catch(() => {});
   return result;
 }
 
 /** Write in the design where the cards of this level are, to save them. */
-export async function remember_places() {
+export function remember_places() {
+  return hold(write_places());
+}
+
+async function write_places() {
   const names = level_names();
   if (is_busy() || file_node_above(state.design.graph, names)) return;
   if (!level_places().size) return;
@@ -238,7 +242,11 @@ export function remove_selected() {
 }
 
 /** Undo or redo a change. The results on the screen may be of another graph. */
-export async function go_back(direction) {
+export function go_back(direction) {
+  return hold(step(direction));
+}
+
+async function step(direction) {
   if (is_busy()) throw new Error("Stop the run before changing the graph.");
   if (!(await state.design[direction]())) return;
   // The cards go back to where the graph says, even if the drawing did not know.

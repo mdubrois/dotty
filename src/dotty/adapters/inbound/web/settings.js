@@ -179,6 +179,17 @@ export function restore_settings(values) {
   build(form.graph, values);
 }
 
+/** Return the form with its fields, to show it again with `show_form`. */
+export function form_now() {
+  return { form, sections: [...by_id("settings_fields").children] };
+}
+
+/** Show a form again, with what is written in it. */
+export function show_form(kept) {
+  form = kept.form;
+  by_id("settings_fields").replaceChildren(...kept.sections);
+}
+
 /** Show the settings of a design, filled with what its file says. */
 export function show_settings({ graph, needed }, cook, on_header) {
   form = { cook, on_header, needed: needed[""] ?? [] };

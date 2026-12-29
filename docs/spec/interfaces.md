@@ -124,6 +124,22 @@ In `adapters/inbound/http.py`, calling the same `run_service`:
 under `/web`: plain HTML, CSS and JavaScript modules, with no build step, no dependency
 and nothing loaded from another site. The page uses only the API above.
 
+**Tabs**
+
+- New, Open, a dropped file and **Past cooks** each open a graph in a new tab, under the
+  header. A click on a tab shows its graph; its cross, or a middle click, closes it.
+- Each tab has its own design, file, undo, settings, level, zoom, selection, run and
+  message. The copied node and the panels are shared.
+- A run goes on while another tab is on the screen, and a dot on its tab shows its
+  status. At most 4 tabs cook at once, because a browser limits its connections to a
+  server, and each run that is followed takes one.
+- The page changes tab once the work on the graph on the screen is done, such as a
+  change that the server checks: that work never reaches the graph of another tab.
+- A file that is already open, and did not change since, shows its tab instead of a
+  second one. So does a cook graph, which two tabs must not continue.
+- Closing a tab asks first if it has unsaved changes, marked `*`, and is refused while
+  its run cooks. Without a tab, the page is as it was at first.
+
 **Cooking**
 
 - The graph is sent inline to `POST /runs`, so the server needs
@@ -153,16 +169,17 @@ and nothing loaded from another site. The page uses only the API above.
   not change come from the cache, and the node itself is named in `recook` if it had cooked
   or failed. Nodes after it lose their result on the screen, until the end of the run
   tells which are still right.
-- `#<run_id>` in the address shows a run again, while its cook graph is in the cook folder.
-- Reloading a tab shows its graph again, with its unsaved changes, its file, what is
-  written in the settings, the level that was open and the results of the last run.
-  Undo starts anew. `env` values with a secret name are not kept. Closing the tab
-  forgets everything.
+- `#<run_id>` in the address is the run of the tab on the screen. Opening that address
+  shows the run again, while its cook graph is in the cook folder.
+- Reloading the page shows its tabs again. Each has its unsaved changes, its file, what is
+  written in the settings, the level that was open and the results of the last run, which
+  are only read when the tab is shown. Undo starts anew. `env` values with a secret name
+  are not kept. Closing the page forgets everything.
 
 **Designing**
 
 - The page changes the design graph, never the cook graph or its generated nodes, and
-  nothing while a run is cooking.
+  nothing while a run of that graph is cooking.
 - `POST /graphs/check` says which ports a node has, which edges are allowed and what is
   wrong. The page repeats none of these rules, except names and circles, which it
   refuses at once. An edge that the server refuses is not added; other problems are
@@ -193,6 +210,8 @@ and nothing loaded from another site. The page uses only the API above.
   its graph changes; a level without them is laid out automatically.
 - New, Open, Save, Save +1, Stop and Run are icons, named by their tooltips. The panels
   on the left and on the right each have a button to collapse them.
+- The **?** icon opens the documentation site, https://mdubrois.github.io/dotty/, in a new
+  tab of the browser. The page itself loads nothing from it.
 - A node with its own ports has fields to add, rename, type and remove them.
 - Moving a card, or changing a color or a group, keeps every result, and the cook graph. Changing anything
   else of a node forgets its result and those after it on the screen.

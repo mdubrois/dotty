@@ -33,6 +33,15 @@ function zoom(factor, x, y) {
   apply_view();
 }
 
+/** Return what part of the graph is on the screen, for `show_view`. */
+export const view_now = () => ({ ...view });
+
+/** Show the part of the graph that `view_now` returned. */
+export function show_view(kept) {
+  Object.assign(view, kept);
+  apply_view();
+}
+
 /** Put a point of the graph in the middle of the canvas. */
 function centre_on(x, y, scale) {
   const { clientWidth: width, clientHeight: height } = by_id("canvas");
@@ -228,6 +237,19 @@ function shape(link) {
   const path = strand_path(link.points);
   link.element.setAttribute("d", path);
   link.grip.setAttribute("d", path);
+}
+
+/** Draw no graph. */
+export function clear() {
+  drawn = { cards: [], links: [], groups: [] };
+  for (const id of ["cards", "groups", "strands"]) by_id(id).replaceChildren();
+}
+
+/** Stop what the pointer is dragging, before another graph is drawn. */
+export function stop_drag() {
+  drag?.element?.remove();
+  drag = null;
+  by_id("select_box").hidden = true;
 }
 
 /**
