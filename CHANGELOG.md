@@ -1,8 +1,19 @@
 # Changelog
 
-## Unreleased
+All notable changes to this project will be documented in this file.
 
-## 0.4.0
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.4.1] - 2027-01-01
+
+### Added
+
+- Conform Changelog to Keep a Changelog format.
+
+## [0.4.0] - 2026-12-29
 
 ### Added
 
@@ -17,14 +28,14 @@
   replacing the graph on the screen. A file or a cook graph that is already open shows
   its tab.
 
-## 0.3.1
+## [0.3.1] - 2026-12-29
 
 ### Added
 
 - A light and dark theme toggle on the documentation site. It follows the system
   setting by default.
 
-## 0.3.0
+## [0.3.0] - 2026-12-28
 
 ### Added
 
@@ -39,7 +50,7 @@
   library that has a `nodes` key, even an empty one, no longer loads: remove the key and
   write those types in Python.
 
-## 0.2.0
+## [0.2.0] - 2026-12-28
 
 ### Added
 
@@ -61,7 +72,7 @@
 - Inside Dotty: `CookRepository` finds cook graphs by path or uid, and
   `ArtifactStore.write_graph` replaces `CookRepository.save`.
 
-## 0.1.0
+## [0.1.0] - 2026-12-28
 
 ### Added
 
